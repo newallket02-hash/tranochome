@@ -28,6 +28,11 @@ header .wrap{max-width:720px;margin:0 auto;display:flex;justify-content:space-be
 header h1{font-size:19px;margin:0}
 header p{margin:0;font-size:13px;opacity:.85}
 header .pill{background:rgba(255,255,255,.2);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600;white-space:nowrap}
+/* form công thức: nhiều nguyên liệu */
+.rrow{display:grid;grid-template-columns:1fr 92px;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.rrow:first-child{border-top:0}
+.rrow .rnote{grid-column:1 / 3;display:flex;gap:8px}
+.rrow .rnote input{flex:1}
 header .side{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .sync{font-size:12px;opacity:.92;white-space:nowrap}
 .sync[data-s=offline]{background:#fff3cd;color:#7a4b00;padding:1px 9px;border-radius:99px;font-weight:700;opacity:1}
@@ -154,13 +159,13 @@ nav button.on{color:var(--brand)}
   <!-- 4. CÔNG THỨC -->
   <section class="view" id="v-congthuc" hidden>
     <h2>📖 Công Thức Món Ăn</h2>
-    <p class="hint">Khai báo nguyên liệu và định lượng cho từng món để nấu nhanh hơn.</p>
+    <p class="hint">Nhập nhiều nguyên liệu cho một món rồi lưu một lần. Bấm ✏️ Sửa món để chỉnh cả món.</p>
     <form class="card" id="fRecipe" autocomplete="off">
       <div class="field"><label for="rDish">Tên món ăn</label><input id="rDish" list="dishList" placeholder="VD: Ba rọi kho tiêu" required></div>
-      <div class="field"><label for="rIng">Nguyên liệu</label><input id="rIng" list="ingList" placeholder="Chọn từ kho hoặc gõ tên" required></div>
-      <div class="field"><label for="rGrams">Định lượng (g)</label><input id="rGrams" type="number" inputmode="decimal" step="any" min="0" placeholder="300" required></div>
-      <div class="field"><label for="rNote">Ghi chú</label><input id="rNote" placeholder="Cắt miếng vuông, kho lửa nhỏ"></div>
-      <div class="row"><button class="btn" style="flex:1" id="rSubmit">＋ Thêm vào công thức</button><button type="button" class="btn ghost" id="rCancel" hidden>Hủy sửa</button></div>
+      <label>Nguyên liệu và định lượng (g)</label>
+      <div id="rRows"></div>
+      <button type="button" class="link" id="rAddRow" style="margin:6px 0 14px">＋ Thêm nguyên liệu</button>
+      <div class="row"><button class="btn" style="flex:1" id="rSubmit">💾 Lưu công thức</button><button type="button" class="btn ghost" id="rCancel" hidden>Hủy sửa</button></div>
     </form>
     <div id="recipeList"></div>
   </section>
@@ -641,34 +646,62 @@ function renderCooks() {
 }
 
 /* ---------- Công thức ---------- */
-let editRecipe = null;
-function resetRecipeForm(keepDish) {
-  const d = keepDish ? $('#rDish').value : '';
-  editRecipe = null; $('#fRecipe').reset(); $('#rDish').value = d;
-  $('#rSubmit').textContent = '＋ Thêm vào công thức'; $('#rCancel').hidden = true;
+const blankRow = () => ({ingredient: '', grams: '', note: ''});
+let rdraft = {editing: null, rows: [blankRow(), blankRow()]}; // bản nháp form: món đang sửa (nếu có) + các dòng nguyên liệu
+function renderRecipeRows() {
+  $('#rRows').innerHTML = rdraft.rows.map((r, i) => `<div class="rrow">
+    <input data-i="${i}" data-f="ingredient" list="ingList" placeholder="Nguyên liệu (chọn từ kho hoặc gõ tên)" value="${esc(r.ingredient)}" aria-label="Nguyên liệu">
+    <input data-i="${i}" data-f="grams" type="number" inputmode="decimal" step="any" min="0" placeholder="g" value="${r.grams === '' ? '' : esc(r.grams)}" aria-label="Định lượng (g)">
+    <div class="rnote"><input data-i="${i}" data-f="note" placeholder="Ghi chú (không bắt buộc)" value="${esc(r.note)}" aria-label="Ghi chú"><button class="link danger" type="button" data-act="del-rrow" data-i="${i}" aria-label="Xóa dòng">✕</button></div>
+  </div>`).join('');
+  $('#rSubmit').textContent = rdraft.editing ? '💾 Lưu thay đổi' : '💾 Lưu công thức';
+  $('#rCancel').hidden = !rdraft.editing;
 }
-$('#rCancel').addEventListener('click', () => resetRecipeForm(false));
+$('#rRows').addEventListener('input', e => { // chỉ ghi nhớ, không vẽ lại (để không mất vị trí con trỏ)
+  const t = e.target, i = +t.dataset.i, f = t.dataset.f; if (!f || !rdraft.rows[i]) return;
+  rdraft.rows[i][f] = f === 'grams' ? (t.value === '' ? '' : parseFloat(t.value)) : t.value;
+});
+$('#rAddRow').addEventListener('click', () => {
+  rdraft.rows.push(blankRow()); renderRecipeRows();
+  const ins = $$('#rRows input[data-f=ingredient]'); ins[ins.length - 1].focus();
+});
+function resetRecipeForm() { rdraft = {editing: null, rows: [blankRow(), blankRow()]}; $('#rDish').value = ''; renderRecipeRows(); }
+function loadRecipeForm(dish) { // nạp cả món vào form để sửa
+  const rows = S.recipes.filter(r => norm(r.dish) === norm(dish)).map(r => ({ingredient: r.ingredient, grams: r.grams, note: r.note || ''}));
+  rdraft = {editing: dish, rows: rows.length ? rows : [blankRow()]}; $('#rDish').value = dish; renderRecipeRows();
+}
+$('#rCancel').addEventListener('click', resetRecipeForm);
 $('#fRecipe').addEventListener('submit', e => {
   e.preventDefault();
-  const dish = $('#rDish').value.trim(), ingredient = $('#rIng').value.trim(), grams = parseFloat($('#rGrams').value), note = $('#rNote').value.trim();
-  if (!dish || !ingredient) return toast('Nhập tên món và nguyên liệu');
-  if (!(grams > 0)) return toast('Định lượng phải lớn hơn 0');
-  const dup = S.recipes.find(r => r.id !== editRecipe && norm(r.dish) === norm(dish) && norm(r.ingredient) === norm(ingredient));
-  if (dup) return toast('Nguyên liệu này đã có trong món');
-  const stock = stockMap().get(norm(ingredient));
-  const ing = stock ? stock.name : ingredient;
-  if (editRecipe) { Object.assign(S.recipes.find(r => r.id === editRecipe), {dish, ingredient: ing, grams, note}); toast('Đã lưu thay đổi'); }
-  else { S.recipes.push({id: uid(), dish, ingredient: ing, grams, note}); toast('Đã thêm nguyên liệu'); }
-  save(); resetRecipeForm(true); renderAll();
+  const dish = $('#rDish').value.trim();
+  if (!dish) return toast('Hãy nhập tên món ăn');
+  const rows = [], seen = new Set(), sm = stockMap();
+  for (const r of rdraft.rows) {
+    const ingredient = String(r.ingredient || '').trim(), note = String(r.note || '').trim();
+    if (!ingredient && (r.grams === '' || r.grams == null) && !note) continue; // bỏ qua dòng trống
+    if (!ingredient) return toast('Có dòng chưa nhập tên nguyên liệu');
+    const g = Number(r.grams);
+    if (!(g > 0)) return toast(`Nhập định lượng (g) cho “${ingredient}”`);
+    const key = norm(ingredient);
+    if (seen.has(key)) return toast(`“${ingredient}” đang nhập 2 lần trong món này`);
+    seen.add(key);
+    rows.push({id: uid(), dish, ingredient: sm.has(key) ? sm.get(key).name : ingredient, grams: g, note});
+  }
+  if (!rows.length) return toast('Hãy thêm ít nhất 1 nguyên liệu');
+  const editing = rdraft.editing;
+  if (S.recipes.some(r => norm(r.dish) === norm(dish) && !(editing && norm(editing) === norm(dish)))) return toast('Món này đã có công thức. Hãy bấm ✏️ Sửa món để chỉnh sửa');
+  if (editing) S.recipes = S.recipes.filter(r => norm(r.dish) !== norm(editing));
+  S.recipes.push(...rows);
+  save(); resetRecipeForm(); renderAll(); toast(`Đã lưu món “${dish}” (${rows.length} nguyên liệu)`);
 });
 function renderRecipes() {
   const groups = new Map();
   S.recipes.forEach(r => { if (!groups.has(r.dish)) groups.set(r.dish, []); groups.get(r.dish).push(r); });
   const dishes = [...groups.keys()].sort((a, b) => a.localeCompare(b, 'vi'));
   $('#recipeList').innerHTML = dishes.length ? dishes.map(d => `<div class="card group">
-    <div class="row between"><h3>${esc(d)}</h3><div class="row"><button class="link" data-act="cook-dish" data-dish="${esc(d)}">🍳 Nấu</button><button class="link danger" data-act="del-dish" data-dish="${esc(d)}">🗑</button></div></div>
+    <div class="row between"><h3>${esc(d)}</h3><div class="row"><button class="link" data-act="cook-dish" data-dish="${esc(d)}">🍳 Nấu</button><button class="link" data-act="edit-dish" data-dish="${esc(d)}">✏️ Sửa món</button><button class="link danger" data-act="del-dish" data-dish="${esc(d)}">🗑</button></div></div>
     ${groups.get(d).map(r => `<div class="line"><div class="grow"><b>${esc(r.ingredient)}</b> — ${gm(r.grams)}${r.note ? `<div class="muted">${esc(r.note)}</div>` : ''}</div>
-      <button class="link" data-act="edit-recipe" data-id="${r.id}">✏️</button><button class="link danger" data-act="del-recipe" data-id="${r.id}">✕</button></div>`).join('')}
+      <button class="link danger" data-act="del-recipe" data-id="${r.id}" aria-label="Xóa nguyên liệu">✕</button></div>`).join('')}
   </div>`).join('') : '<div class="empty">Chưa có công thức nào.</div>';
 }
 
@@ -698,15 +731,17 @@ document.addEventListener('click', e => {
     draft.rows.splice(+b.dataset.i, 1); renderCookRows();
   } else if (act === 'pick-dish' || act === 'cook-dish') {
     $('#cDish').value = dish; loadDish(dish); show('nau');
-  } else if (act === 'edit-recipe') {
-    const r = S.recipes.find(x => x.id === id); if (!r) return;
-    editRecipe = id; $('#rDish').value = r.dish; $('#rIng').value = r.ingredient; $('#rGrams').value = r.grams; $('#rNote').value = r.note || '';
-    $('#rSubmit').textContent = '💾 Lưu thay đổi'; $('#rCancel').hidden = false;
-    window.scrollTo({top: 0, behavior: 'smooth'}); $('#rGrams').focus();
+  } else if (act === 'edit-dish') {
+    loadRecipeForm(dish); window.scrollTo({top: 0, behavior: 'smooth'});
+  } else if (act === 'del-rrow') {
+    rdraft.rows.splice(+b.dataset.i, 1); if (!rdraft.rows.length) rdraft.rows.push(blankRow()); renderRecipeRows();
   } else if (act === 'del-recipe') {
-    S.recipes = S.recipes.filter(r => r.id !== id); if (editRecipe === id) resetRecipeForm(false); save(); renderAll();
+    const r = S.recipes.find(x => x.id === id); if (!r) return;
+    if (rdraft.editing && norm(rdraft.editing) === norm(r.dish)) resetRecipeForm();
+    S.recipes = S.recipes.filter(x => x.id !== id); save(); renderAll();
   } else if (act === 'del-dish') {
     if (!confirm(`Xóa cả công thức “${dish}”?`)) return;
+    if (rdraft.editing && norm(rdraft.editing) === norm(dish)) resetRecipeForm();
     S.recipes = S.recipes.filter(r => r.dish !== dish); save(); renderAll();
   }
 });
@@ -731,15 +766,15 @@ $('#fileImport').addEventListener('change', async e => {
 });
 $('#bSeed').addEventListener('click', () => {
   if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng dữ liệu gốc từ file Excel (nguyên liệu, công thức, lịch sử nấu)?')) return;
-  S = seedData(); save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(false); renderAll(); toast('Đã nạp lại dữ liệu từ file Excel');
+  S = seedData(); save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(); renderAll(); toast('Đã nạp lại dữ liệu từ file Excel');
 });
 $('#bReset').addEventListener('click', () => {
   if (!confirm('Xóa TOÀN BỘ dữ liệu (kho, công thức, lịch sử nấu)? Không thể hoàn tác.')) return;
-  S = {imports: [], recipes: [], cooks: []}; save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(false); renderAll(); toast('Đã xóa toàn bộ dữ liệu');
+  S = {imports: [], recipes: [], cooks: []}; save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(); renderAll(); toast('Đã xóa toàn bộ dữ liệu');
 });
 
 /* ---------- Khởi động ---------- */
-updateCalc(); renderAll(); show(location.hash.slice(1));
+updateCalc(); renderAll(); renderRecipeRows(); show(location.hash.slice(1));
 if (dirty) setSync('pending'); else setSync(hasCache ? 'saving' : 'loading');
 if (!hasCache) $('#loading').hidden = false; // lần đầu: chờ tải dữ liệu online để khỏi hiện dữ liệu tạm
 (dirty ? push() : pull()).finally(() => { $('#loading').hidden = true; });
