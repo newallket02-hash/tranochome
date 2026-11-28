@@ -1,0 +1,10 @@
+{
+  "name": "bep-thong-minh",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Bếp Thông Minh Chúng Tôi - quản lý kho thực phẩm, dữ liệu lưu online bằng Vercel Blob",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

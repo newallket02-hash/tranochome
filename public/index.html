@@ -28,6 +28,11 @@ header .wrap{max-width:720px;margin:0 auto;display:flex;justify-content:space-be
 header h1{font-size:19px;margin:0}
 header p{margin:0;font-size:13px;opacity:.85}
 header .pill{background:rgba(255,255,255,.2);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600;white-space:nowrap}
+header .side{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.sync{font-size:12px;opacity:.92;white-space:nowrap}
+.sync[data-s=offline]{background:#fff3cd;color:#7a4b00;padding:1px 9px;border-radius:99px;font-weight:700;opacity:1}
+#loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;font-weight:600;color:var(--muted)}
+#loading[hidden]{display:none}
 main{max-width:720px;margin:0 auto;padding:16px}
 .view[hidden]{display:none}
 h2{font-size:18px;margin:0 0 4px}
@@ -86,10 +91,11 @@ nav button.on{color:var(--brand)}
 </style>
 </head>
 <body>
+<div id="loading" hidden>⏳ Đang tải dữ liệu online…</div>
 <header>
   <div class="wrap">
     <div><h1>🧺 Bếp Thông Minh Chúng Tôi</h1><p>Kho thực phẩm &amp; Thực đơn</p></div>
-    <div class="pill" id="khoCount">Kho: 0</div>
+    <div class="side"><div class="pill" id="khoCount">Kho: 0</div><div class="sync" id="sync" data-s="loading">⏳ Đang tải…</div></div>
   </div>
 </header>
 
@@ -162,7 +168,8 @@ nav button.on{color:var(--brand)}
   <!-- 5. CÀI ĐẶT -->
   <section class="view" id="v-caidat" hidden>
     <h2>⚙️ Dữ liệu &amp; Sao lưu</h2>
-    <p class="hint">Dữ liệu lưu ngay trên trình duyệt của thiết bị này. Hãy xuất file sao lưu để không bị mất hoặc để chuyển sang máy khác.</p>
+    <p class="hint">Mọi thay đổi được tự động lưu <b>online</b> trên máy chủ, nên mở trên điện thoại hay máy tính đều thấy cùng một kho. Nếu mất mạng, app giữ tạm trên máy rồi tự lưu lên khi có mạng lại. File sao lưu chỉ là bản dự phòng thêm.</p>
+    <div class="card"><button class="btn block" id="bSync">🔄 Đồng bộ ngay</button></div>
     <div class="card">
       <button class="btn block" id="bExport">⬇️ Xuất file sao lưu (.json)</button>
       <div style="height:10px"></div>
@@ -191,7 +198,6 @@ nav button.on{color:var(--brand)}
 
 <script>
 'use strict';
-const KEY = 'bep-thong-minh-v1';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -281,18 +287,24 @@ function seedData() {
   };
 }
 
-/* ---------- Dữ liệu ---------- */
-let S = load();
-function load() {
-  let raw = null;
-  try { raw = localStorage.getItem(KEY); } catch (e) {}
-  if (raw === null) return seedData(); // lần đầu mở app: nạp dữ liệu từ file Excel
+/* ---------- Dữ liệu: lưu online (API /api/data) + bản tạm trên máy ---------- */
+const CACHE_KEY = 'bep-thong-minh-v2';   // bản sao trên máy: {data, version, dirty}
+const LEGACY_KEY = 'bep-thong-minh-v1';  // bản cũ chỉ lưu trên trình duyệt
+const emptyData = () => ({imports: [], recipes: [], cooks: []});
+let S, serverVersion = null, dirty = false, seq = 0, hasCache = false;
+(function init() {
   try {
-    const d = JSON.parse(raw);
-    if (d && Array.isArray(d.imports)) return clean(d);
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY));
+    if (c && c.data && Array.isArray(c.data.imports)) {
+      S = clean(c.data); serverVersion = Number.isInteger(c.version) ? c.version : null; dirty = !!c.dirty; hasCache = true; return;
+    }
   } catch (e) {}
-  return {imports: [], recipes: [], cooks: []};
-}
+  try { // dữ liệu bản cũ trên máy này: giữ lại để tải lên nếu máy chủ còn trống
+    const d = JSON.parse(localStorage.getItem(LEGACY_KEY));
+    if (d && Array.isArray(d.imports)) { S = clean(d); return; }
+  } catch (e) {}
+  S = seedData(); // lần đầu tiên: dữ liệu từ file Excel (chỉ được tải lên nếu máy chủ còn trống)
+})();
 function clean(d) {
   return {
     imports: (d.imports || []).filter(x => x && x.name && x.grams > 0),
@@ -300,10 +312,69 @@ function clean(d) {
     cooks: (d.cooks || []).filter(x => x && x.ingredient && x.grams > 0)
   };
 }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { toast('⚠️ Không lưu được dữ liệu trên trình duyệt này'); }
+function cacheLocal() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({data: S, version: serverVersion, dirty})); } catch (e) {}
 }
+const SYNC_TEXT = {ok: '☁️ Đã lưu online', saving: '⏳ Đang lưu online…', pending: '⏳ Đang lưu online…', offline: '⚠️ Chưa lưu được online', loading: '⏳ Đang tải…'};
+function setSync(state, detail) {
+  const el = $('#sync'); el.textContent = SYNC_TEXT[state]; el.dataset.s = state; el.title = detail || '';
+}
+async function api(method, body) {
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const res = await fetch('/api/data', {method, cache: 'no-store', signal: ctrl.signal,
+      headers: body ? {'Content-Type': 'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined});
+    let json = null; try { json = await res.json(); } catch (e) {}
+    return {status: res.status, body: json};
+  } finally { clearTimeout(timer); }
+}
+function adopt(r) { // dùng dữ liệu từ máy chủ
+  S = clean(r.data || emptyData()); serverVersion = r.version; dirty = false; cacheLocal();
+  draft = {rows: [], loaded: ''}; renderAll();
+}
+let pushing = false, pushAgain = false, syncing = false, pushTimer, retryTimer;
+function save() { dirty = true; seq++; cacheLocal(); setSync('pending'); schedulePush(); }
+function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(push, 400); }
+function scheduleRetry() { clearTimeout(retryTimer); retryTimer = setTimeout(() => dirty ? push() : pull(), 15000); }
+async function push() {
+  if (pushing || syncing) { pushAgain = true; return; }
+  if (serverVersion === null) return pull(); // chưa biết bản trên máy chủ: kiểm tra trước khi ghi
+  pushing = true; const mySeq = seq; let failed = false; setSync('saving');
+  try {
+    const r = await api('PUT', {baseVersion: serverVersion, data: S});
+    if (r.status === 200) {
+      serverVersion = r.body.version; if (mySeq === seq) dirty = false; cacheLocal(); setSync(dirty ? 'pending' : 'ok');
+    } else if (r.status === 409) {
+      adopt(r.body); setSync('ok');
+      toast('Thiết bị khác vừa cập nhật kho. Đã tải bản mới nhất, hãy thao tác lại nhé.');
+    } else throw new Error('Máy chủ trả về lỗi ' + r.status);
+  } catch (e) { failed = true; setSync('offline', String(e && e.message || e)); scheduleRetry(); }
+  finally {
+    pushing = false;
+    if ((pushAgain || dirty) && !failed) { pushAgain = false; schedulePush(); } else pushAgain = false;
+  }
+}
+async function pull(manual) {
+  if (syncing || pushing) return;
+  syncing = true; let next = null;
+  try {
+    const r = await api('GET');
+    if (r.status !== 200 || !r.body) throw new Error('Máy chủ trả về lỗi ' + r.status);
+    const {version} = r.body;
+    if (version === 0) { serverVersion = 0; dirty = true; seq++; cacheLocal(); next = push; }        // máy chủ trống: tải dữ liệu hiện có lên
+    else if (dirty && serverVersion !== version) {                                                  // xung đột
+      if (confirm('Dữ liệu online đã được thiết bị khác thay đổi, trong khi máy này có thay đổi chưa lưu lên được.\n\nOK = dùng dữ liệu online (bỏ thay đổi chưa lưu trên máy này)\nHủy = giữ dữ liệu trên máy này và ghi đè lên online')) adopt(r.body);
+      else { serverVersion = version; cacheLocal(); next = push; }
+    } else if (dirty) next = push;                                                                  // chỉ còn thay đổi của máy này
+    else if (serverVersion !== version) adopt(r.body);                                              // có bản mới hơn từ thiết bị khác
+    if (!next) { setSync('ok'); if (manual) toast('Đã đồng bộ dữ liệu online'); }
+  } catch (e) { setSync('offline', String(e && e.message || e)); scheduleRetry(); if (manual) toast('Chưa kết nối được máy chủ'); }
+  finally { syncing = false; }
+  if (next) await next();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dirty ? push() : pull(); });
+window.addEventListener('online', () => dirty ? push() : pull());
+setInterval(() => { if (!document.hidden && !dirty && !pushing) pull(); }, 60000);
 let toastTimer;
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -583,6 +654,7 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- Sao lưu / khôi phục ---------- */
+$('#bSync').addEventListener('click', () => (dirty ? push() : pull(true)));
 $('#bExport').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({app: 'bep-thong-minh', version: 1, ...S}, null, 2)], {type: 'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `bep-thong-minh-${todayStr()}.json`;
@@ -610,6 +682,9 @@ $('#bReset').addEventListener('click', () => {
 
 /* ---------- Khởi động ---------- */
 updateCalc(); renderAll(); show(location.hash.slice(1));
+if (dirty) setSync('pending'); else setSync(hasCache ? 'saving' : 'loading');
+if (!hasCache) $('#loading').hidden = false; // lần đầu: chờ tải dữ liệu online để khỏi hiện dữ liệu tạm
+(dirty ? push() : pull()).finally(() => { $('#loading').hidden = true; });
 </script>
 </body>
 </html>
