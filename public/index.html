@@ -393,7 +393,7 @@ function computeStock() {
     const ratio = Math.min(1, remaining / i.grams);
     const manual = remaining > 0 && (i.manual === 'ok' || i.manual === 'low') ? i.manual : null; // tình trạng đặt tay
     const status = remaining <= 0 ? 'out' : manual || (ratio <= 0.25 ? 'low' : 'ok');
-    return {...i, manual, per, used: u, remaining, ratio, portionsLeft: per > 0 ? remaining / per : 0, status};
+    return {...i, manual, per, used: u, remaining, ratio, portionsLeft: per > 0 ? remaining / per : 0, consumedPortions: per > 0 ? Math.max(0, i.grams - remaining) / per : 0, status};
   });
 }
 const STATUS = {ok: 'Còn đủ', low: 'Sắp hết', out: 'Hết hàng', none: 'Chưa có trong kho'};
@@ -452,18 +452,23 @@ function renderStock(st) {
         <div><small>Tổng nhập</small>${gm(s.grams)}</div>
         <div><small>Tỷ lệ</small>${num(s.ratio * 100)}%</div>
         <div><small>Còn (phần)</small>${num(s.portionsLeft)}</div>
+        <div><small>Đã dùng (phần)</small>${num(s.consumedPortions)}</div>
         <div><small>g / phần</small>${num(s.per)}</div>
       </div>
       ${s.manual ? `<div class="muted" style="margin-bottom:6px">Tình trạng đang đặt thủ công: ${STATUS[s.manual]}</div>` : ''}
       ${s.adj ? `<div class="muted" style="margin-bottom:6px">Đã điều chỉnh ${s.adj > 0 ? '+' : ''}${num(s.adj)} g so với số liệu nhập/nấu</div>` : ''}
-      ${editStock === s.id ? `<form class="sedit" data-id="${s.id}" autocomplete="off">
+      ${editStock === s.id ? `<form class="sedit" data-id="${s.id}" data-grams="${s.grams}" autocomplete="off">
         <div class="two">
+          <div class="field"><label>Đã dùng (phần)</label><input name="used" type="number" inputmode="decimal" step="any" min="0" value="${r1(s.consumedPortions)}"></div>
           <div class="field"><label>Còn lại thực tế (g)</label><input name="rem" type="number" inputmode="decimal" step="any" min="0" value="${r1(s.remaining)}" required></div>
-          <div class="field"><label>Số phần chia</label><input name="portions" type="number" inputmode="numeric" step="1" min="1" value="${esc(s.portions)}" required></div>
         </div>
-        <div class="field"><label>Tình trạng</label><select name="status">
-          ${[['auto', 'Tự động (theo số lượng)'], ['ok', 'Còn đủ'], ['low', 'Sắp hết'], ['out', 'Hết hàng']].map(([v, t]) => `<option value="${v}" ${v === (s.manual || 'auto') ? 'selected' : ''}>${t}</option>`).join('')}
-        </select></div>
+        <div class="two">
+          <div class="field"><label>Số phần chia</label><input name="portions" type="number" inputmode="numeric" step="1" min="1" value="${esc(s.portions)}" required></div>
+          <div class="field"><label>Tình trạng</label><select name="status">
+            ${[['auto', 'Tự động'], ['ok', 'Còn đủ'], ['low', 'Sắp hết'], ['out', 'Hết hàng']].map(([v, t]) => `<option value="${v}" ${v === (s.manual || 'auto') ? 'selected' : ''}>${t}</option>`).join('')}
+          </select></div>
+        </div>
+        <div class="muted" style="margin-bottom:8px">Sửa “Đã dùng (phần)” thì số gam còn lại tự tính theo (và ngược lại).</div>
         <div class="row"><button class="btn small" type="submit">💾 Lưu</button><button class="link" type="button" data-act="cancel-stock">Hủy</button></div>
       </form>` : `<div class="row"><button class="link" data-act="edit-stock" data-id="${s.id}">✏️ Sửa tồn kho</button></div>`}
     </div>`).join('') : `<div class="empty">${st.length ? 'Không có nguyên liệu phù hợp bộ lọc.' : 'Kho đang trống. Hãy nhập hàng ở tab Nhập kho.'}</div>`;
@@ -483,8 +488,18 @@ $('#stockList').addEventListener('submit', e => {
   imp.portions = portions; editStock = null;
   save(); renderAll(); toast(`Đã cập nhật tồn kho “${imp.name}”`);
 });
+function syncStockForm(f, src) { // liên kết "Đã dùng (phần)" <-> "Còn lại (g)" theo tổng nhập và số phần chia
+  const grams = parseFloat(f.dataset.grams), portions = Math.max(1, parseFloat(f.portions.value) || 1), per = grams / portions;
+  if (src === 'used') { const u = parseFloat(f.used.value); if (u >= 0) f.rem.value = r1(Math.max(0, grams - u * per)); }
+  else { const r = parseFloat(f.rem.value); if (r >= 0) f.used.value = r1(Math.max(0, grams - r) / per); }
+}
+$('#stockList').addEventListener('input', e => {
+  const f = e.target.form; if (!f || !f.classList.contains('sedit')) return;
+  if (e.target.name === 'used') syncStockForm(f, 'used');
+  else if (e.target.name === 'rem' || e.target.name === 'portions') syncStockForm(f, 'rem');
+});
 $('#stockList').addEventListener('change', e => {
-  if (e.target.name === 'status' && e.target.value === 'out') e.target.form.rem.value = 0;
+  if (e.target.name === 'status' && e.target.value === 'out') { e.target.form.rem.value = 0; syncStockForm(e.target.form, 'rem'); }
 });
 $('#sSearch').addEventListener('input', () => renderStock(computeStock()));
 $('#sChips').addEventListener('click', e => {
