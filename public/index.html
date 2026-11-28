@@ -121,7 +121,7 @@ nav button.on{color:var(--brand)}
   <!-- 2. TỒN KHO -->
   <section class="view" id="v-ton" hidden>
     <h2>📦 Tồn Kho Hiện Tại</h2>
-    <p class="hint">Tự tính, không cần nhập. Kho tự trừ khi bạn ghi món ở tab Nấu ăn.</p>
+    <p class="hint">Tự tính từ Nhập kho và Nấu ăn. Cân lại thấy khác thì bấm <b>✏️ Sửa tồn kho</b> để cập nhật số thực tế.</p>
     <div class="field"><input id="sSearch" type="search" placeholder="🔍 Tìm nguyên liệu..." style="background:var(--card);border-color:var(--line)"></div>
     <div class="chips" id="sChips">
       <button class="chip on" data-filter="all">Tất cả</button>
@@ -387,9 +387,10 @@ function computeStock() {
   for (const c of S.cooks) { const k = norm(c.ingredient); used.set(k, (used.get(k) || 0) + c.grams); }
   return S.imports.map(i => {
     const u = used.get(norm(i.name)) || 0;
-    const remaining = Math.max(0, r1(i.grams - u));
+    const adj = i.adj || 0; // điều chỉnh thủ công khi cân lại / kiểm kho (có thể âm hoặc dương)
+    const remaining = Math.max(0, r1(i.grams + adj - u));
     const per = i.grams / i.portions;
-    const ratio = remaining / i.grams;
+    const ratio = Math.min(1, remaining / i.grams);
     const status = remaining <= 0 ? 'out' : ratio <= 0.25 ? 'low' : 'ok';
     return {...i, per, used: u, remaining, ratio, portionsLeft: per > 0 ? remaining / per : 0, status};
   });
@@ -436,7 +437,7 @@ function renderImports(st) {
     </div>`).join('') : '<div class="empty">Chưa có nguyên liệu nào.<br>Thêm nguyên liệu đầu tiên ở form phía trên.</div>';
 }
 
-let stockFilter = 'all';
+let stockFilter = 'all', editStock = null;
 function renderStock(st) {
   const q = norm($('#sSearch').value);
   const list = st.filter(s => (stockFilter === 'all' || s.status === stockFilter) && norm(s.name).includes(q))
@@ -452,8 +453,28 @@ function renderStock(st) {
         <div><small>Còn (phần)</small>${num(s.portionsLeft)}</div>
         <div><small>g / phần</small>${num(s.per)}</div>
       </div>
+      ${s.adj ? `<div class="muted" style="margin-bottom:6px">Đã điều chỉnh ${s.adj > 0 ? '+' : ''}${num(s.adj)} g so với số liệu nhập/nấu</div>` : ''}
+      ${editStock === s.id ? `<form class="sedit" data-id="${s.id}" autocomplete="off">
+        <div class="two">
+          <div class="field"><label>Còn lại thực tế (g)</label><input name="rem" type="number" inputmode="decimal" step="any" min="0" value="${r1(s.remaining)}" required></div>
+          <div class="field"><label>Số phần chia</label><input name="portions" type="number" inputmode="numeric" step="1" min="1" value="${esc(s.portions)}" required></div>
+        </div>
+        <div class="row"><button class="btn small" type="submit">💾 Lưu</button><button class="link" type="button" data-act="cancel-stock">Hủy</button></div>
+      </form>` : `<div class="row"><button class="link" data-act="edit-stock" data-id="${s.id}">✏️ Sửa tồn kho</button></div>`}
     </div>`).join('') : `<div class="empty">${st.length ? 'Không có nguyên liệu phù hợp bộ lọc.' : 'Kho đang trống. Hãy nhập hàng ở tab Nhập kho.'}</div>`;
 }
+$('#stockList').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, id = f.dataset.id, imp = S.imports.find(i => i.id === id); if (!imp) return;
+  const rem = parseFloat(f.rem.value), portions = parseFloat(f.portions.value);
+  if (!(rem >= 0)) return toast('Số còn lại phải từ 0 trở lên');
+  if (!(portions >= 1)) return toast('Số phần chia tối thiểu là 1');
+  const used = computeStock().find(x => x.id === id).used;
+  const adj = r1(rem - (imp.grams - used)); // chênh lệch giữa số thực tế và số tính từ nhập/nấu
+  if (Math.abs(adj) < 0.05) delete imp.adj; else imp.adj = adj;
+  imp.portions = portions; editStock = null;
+  save(); renderAll(); toast(`Đã cập nhật tồn kho “${imp.name}”`);
+});
 $('#sSearch').addEventListener('input', () => renderStock(computeStock()));
 $('#sChips').addEventListener('click', e => {
   const b = e.target.closest('[data-filter]'); if (!b) return;
@@ -620,7 +641,9 @@ function renderRecipes() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const {act, id, dish} = b.dataset;
-  if (act === 'edit-import') {
+  if (act === 'edit-stock') { editStock = id; renderStock(computeStock()); const f = document.querySelector('.sedit input[name=rem]'); if (f) { f.focus(); f.select(); } }
+  else if (act === 'cancel-stock') { editStock = null; renderStock(computeStock()); }
+  else if (act === 'edit-import') {
     const i = S.imports.find(x => x.id === id); if (!i) return;
     editImport = id; $('#iName').value = i.name; $('#iGrams').value = i.grams; $('#iPortions').value = i.portions; $('#iDate').value = i.date;
     $('#iSubmit').textContent = '💾 Lưu thay đổi'; $('#iCancel').hidden = false; updateCalc();
