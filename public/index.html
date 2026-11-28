@@ -391,8 +391,9 @@ function computeStock() {
     const remaining = Math.max(0, r1(i.grams + adj - u));
     const per = i.grams / i.portions;
     const ratio = Math.min(1, remaining / i.grams);
-    const status = remaining <= 0 ? 'out' : ratio <= 0.25 ? 'low' : 'ok';
-    return {...i, per, used: u, remaining, ratio, portionsLeft: per > 0 ? remaining / per : 0, status};
+    const manual = remaining > 0 && (i.manual === 'ok' || i.manual === 'low') ? i.manual : null; // tình trạng đặt tay
+    const status = remaining <= 0 ? 'out' : manual || (ratio <= 0.25 ? 'low' : 'ok');
+    return {...i, manual, per, used: u, remaining, ratio, portionsLeft: per > 0 ? remaining / per : 0, status};
   });
 }
 const STATUS = {ok: 'Còn đủ', low: 'Sắp hết', out: 'Hết hàng', none: 'Chưa có trong kho'};
@@ -453,12 +454,16 @@ function renderStock(st) {
         <div><small>Còn (phần)</small>${num(s.portionsLeft)}</div>
         <div><small>g / phần</small>${num(s.per)}</div>
       </div>
+      ${s.manual ? `<div class="muted" style="margin-bottom:6px">Tình trạng đang đặt thủ công: ${STATUS[s.manual]}</div>` : ''}
       ${s.adj ? `<div class="muted" style="margin-bottom:6px">Đã điều chỉnh ${s.adj > 0 ? '+' : ''}${num(s.adj)} g so với số liệu nhập/nấu</div>` : ''}
       ${editStock === s.id ? `<form class="sedit" data-id="${s.id}" autocomplete="off">
         <div class="two">
           <div class="field"><label>Còn lại thực tế (g)</label><input name="rem" type="number" inputmode="decimal" step="any" min="0" value="${r1(s.remaining)}" required></div>
           <div class="field"><label>Số phần chia</label><input name="portions" type="number" inputmode="numeric" step="1" min="1" value="${esc(s.portions)}" required></div>
         </div>
+        <div class="field"><label>Tình trạng</label><select name="status">
+          ${[['auto', 'Tự động (theo số lượng)'], ['ok', 'Còn đủ'], ['low', 'Sắp hết'], ['out', 'Hết hàng']].map(([v, t]) => `<option value="${v}" ${v === (s.manual || 'auto') ? 'selected' : ''}>${t}</option>`).join('')}
+        </select></div>
         <div class="row"><button class="btn small" type="submit">💾 Lưu</button><button class="link" type="button" data-act="cancel-stock">Hủy</button></div>
       </form>` : `<div class="row"><button class="link" data-act="edit-stock" data-id="${s.id}">✏️ Sửa tồn kho</button></div>`}
     </div>`).join('') : `<div class="empty">${st.length ? 'Không có nguyên liệu phù hợp bộ lọc.' : 'Kho đang trống. Hãy nhập hàng ở tab Nhập kho.'}</div>`;
@@ -466,14 +471,20 @@ function renderStock(st) {
 $('#stockList').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target, id = f.dataset.id, imp = S.imports.find(i => i.id === id); if (!imp) return;
-  const rem = parseFloat(f.rem.value), portions = parseFloat(f.portions.value);
+  const stt = f.status.value; let rem = parseFloat(f.rem.value); const portions = parseFloat(f.portions.value);
+  if (stt === 'out') rem = 0; // chọn "Hết hàng" thì số còn lại về 0
   if (!(rem >= 0)) return toast('Số còn lại phải từ 0 trở lên');
+  if ((stt === 'ok' || stt === 'low') && !(rem > 0)) return toast('Còn lại đang là 0 g. Hãy nhập số lượng còn để đặt “Còn đủ” hoặc “Sắp hết”');
   if (!(portions >= 1)) return toast('Số phần chia tối thiểu là 1');
   const used = computeStock().find(x => x.id === id).used;
   const adj = r1(rem - (imp.grams - used)); // chênh lệch giữa số thực tế và số tính từ nhập/nấu
   if (Math.abs(adj) < 0.05) delete imp.adj; else imp.adj = adj;
+  if (stt === 'ok' || stt === 'low') imp.manual = stt; else delete imp.manual;
   imp.portions = portions; editStock = null;
   save(); renderAll(); toast(`Đã cập nhật tồn kho “${imp.name}”`);
+});
+$('#stockList').addEventListener('change', e => {
+  if (e.target.name === 'status' && e.target.value === 'out') e.target.form.rem.value = 0;
 });
 $('#sSearch').addEventListener('input', () => renderStock(computeStock()));
 $('#sChips').addEventListener('click', e => {
@@ -533,6 +544,16 @@ $('#cDish').addEventListener('input', () => {
   const v = $('#cDish').value;
   if (norm(v) !== draft.loaded && S.recipes.some(r => norm(r.dish) === norm(v))) loadDish(v);
 });
+function cookMeta(r, s) { // dòng thông tin (tình trạng, tồn kho, gợi ý, cảnh báo vượt tồn) của một nguyên liệu khi nấu
+  const over = s && Number(r.grams) > s.remaining;
+  return `${badge(!s ? 'none' : s.status)} ${s ? `Tồn ${gm(s.remaining)} (${num(s.portionsLeft)} phần)` : ''}${r.suggested ? ` · Gợi ý ${gm(r.suggested)}` : ''}${over ? ' · <b style="color:var(--out)">vượt tồn kho</b>' : ''}`;
+}
+function refreshCookRow(i) { // cập nhật tại chỗ, không vẽ lại cả danh sách (tránh mất vị trí con trỏ khi đang nhập)
+  const row = $('#cookRows').children[i], r = draft.rows[i]; if (!row || !r) return;
+  const s = stockMap().get(norm(r.ingredient));
+  row.classList.toggle('over', !!(s && Number(r.grams) > s.remaining));
+  row.querySelector('.meta').innerHTML = cookMeta(r, s);
+}
 function renderCookRows() {
   const sm = stockMap(), names = computeStock().map(s => s.name);
   const box = $('#cookRows');
@@ -541,7 +562,6 @@ function renderCookRows() {
   }
   box.innerHTML = draft.rows.map((r, i) => {
     const s = sm.get(norm(r.ingredient));
-    const status = !s ? 'none' : s.status;
     const over = s && Number(r.grams) > s.remaining;
     const opts = (r.ingredient ? '' : '<option value="">— Chọn nguyên liệu —</option>') +
       (r.ingredient && !s ? `<option value="${esc(r.ingredient)}" selected>${esc(r.ingredient)} (chưa có)</option>` : '') +
@@ -550,7 +570,7 @@ function renderCookRows() {
       <input type="checkbox" data-i="${i}" data-f="checked" ${r.checked ? 'checked' : ''} ${s ? '' : 'disabled'} aria-label="Chọn nấu">
       <select data-i="${i}" data-f="ingredient">${opts}</select>
       <input type="number" inputmode="decimal" step="any" min="0" data-i="${i}" data-f="grams" value="${r.grams === '' ? '' : esc(r.grams)}" placeholder="g" aria-label="Số lượng (g)">
-      <div class="info">${badge(status)} ${s ? `Tồn ${gm(s.remaining)} (${num(s.portionsLeft)} phần)` : ''}${r.suggested ? ` · Gợi ý ${gm(r.suggested)}` : ''}${over ? ' · <b style="color:var(--out)">vượt tồn kho</b>' : ''}
+      <div class="info"><span class="meta">${cookMeta(r, s)}</span>
         <button class="link danger" style="margin-left:auto;min-height:30px;padding:2px 12px" data-act="del-row" data-i="${i}" type="button">✕</button></div>
     </div>`;
   }).join('');
@@ -558,8 +578,8 @@ function renderCookRows() {
 $('#cookRows').addEventListener('change', e => {
   const t = e.target, i = +t.dataset.i, f = t.dataset.f; if (!f) return;
   if (f === 'checked') draft.rows[i].checked = t.checked;
-  else if (f === 'grams') { draft.rows[i].grams = t.value === '' ? '' : parseFloat(t.value); renderCookRows(); }
-  else if (f === 'ingredient') { draft.rows[i].ingredient = t.value; draft.rows[i].suggested = 0; renderCookRows(); }
+  else if (f === 'grams') { draft.rows[i].grams = t.value === '' ? '' : parseFloat(t.value); refreshCookRow(i); }
+  else if (f === 'ingredient') { draft.rows[i].ingredient = t.value; draft.rows[i].suggested = 0; setTimeout(renderCookRows, 0); }
 });
 $('#cAddRow').addEventListener('click', () => { draft.rows.push({ingredient: '', grams: '', suggested: 0, checked: true}); renderCookRows(); });
 $('#cConfirm').addEventListener('click', () => {
