@@ -21,7 +21,7 @@
   }
 }
 *{box-sizing:border-box}
-html,body{margin:0}
+html,body{margin:0;max-width:100%;overflow-x:hidden}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{background:var(--brand);color:var(--brand-ink);padding:14px 16px calc(14px);padding-top:max(14px,env(safe-area-inset-top))}
 header .wrap{max-width:720px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -29,7 +29,7 @@ header h1{font-size:19px;margin:0}
 header p{margin:0;font-size:13px;opacity:.85}
 header .pill{background:rgba(255,255,255,.2);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600;white-space:nowrap}
 /* form công thức: nhiều nguyên liệu */
-.rrow{display:grid;grid-template-columns:1fr 92px;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .rrow:first-child{border-top:0}
 .rrow .rnote{grid-column:1 / 3;display:flex;gap:8px}
 .rrow .rnote input{flex:1}
@@ -45,9 +45,9 @@ h2{font-size:18px;margin:0 0 4px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 4px}
 .field{margin-bottom:10px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-input,select,textarea{width:100%;font:inherit;color:var(--ink);padding:10px 12px;border-radius:10px;border:1.5px solid var(--input-line);background:var(--input);min-height:44px}
-input[type=date],input[type=datetime-local]{background:#e6f1fb;border-color:#a9c9e8}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select,textarea{width:100%;min-width:0;max-width:100%;font:inherit;color:var(--ink);padding:10px 12px;border-radius:10px;border:1.5px solid var(--input-line);background:var(--input);min-height:44px}
+input[type=date],input[type=datetime-local]{background:#e6f1fb;border-color:#a9c9e8;display:block;min-width:0;max-width:100%}
 @media (prefers-color-scheme:dark){input[type=date],input[type=datetime-local]{background:#1d2b38;border-color:#35526b}}
 input:focus,select:focus{outline:2px solid var(--brand);outline-offset:1px}
 input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--brand)}
@@ -63,7 +63,11 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row.between{justify-content:space-between}
 .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
-.item .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.item .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;align-items:baseline}
+.item .top+.line{border-top:0}
+.sugg .grow{min-width:0}
+.sugg button{flex-shrink:0}
+.item,.card{min-width:0}
 .item .name{font-weight:700}
 .muted{color:var(--muted);font-size:13px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px;margin:8px 0}
@@ -77,7 +81,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px
 .chip{background:var(--card);border:1.5px solid var(--line);color:var(--ink);white-space:nowrap;min-height:38px;padding:6px 14px;border-radius:99px}
 .chip.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .empty{text-align:center;color:var(--muted);padding:28px 12px;border:2px dashed var(--line);border-radius:14px}
-.cookrow{display:grid;grid-template-columns:28px 1fr 96px;gap:8px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.cookrow{display:grid;grid-template-columns:28px minmax(0,1fr) 96px;gap:8px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .cookrow:first-child{border-top:0}
 .cookrow .info{grid-column:2 / 4;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .cookrow.over input[type=number]{border-color:var(--out)}
@@ -144,9 +148,10 @@ nav button.on{color:var(--brand)}
     <div class="card">
       <div class="field"><label for="cDish">Tên món ăn</label><input id="cDish" list="dishList" placeholder="Chọn từ công thức hoặc gõ tên mới" autocomplete="off"></div>
       <div class="field"><label for="cDate">Ngày giờ nấu</label><input id="cDate" type="datetime-local"></div>
+      <div class="calc" id="cEditNote" hidden></div>
       <div id="cookRows"></div>
       <div class="row" style="margin-top:8px"><button class="link" id="cAddRow" type="button">＋ Thêm nguyên liệu</button></div>
-      <button class="btn block" id="cConfirm" style="margin-top:12px">✅ Xác nhận nấu &amp; trừ kho</button>
+      <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" id="cConfirm">✅ Xác nhận nấu &amp; trừ kho</button><button type="button" class="btn ghost" id="cCancel" hidden>Hủy sửa</button></div>
     </div>
     <div class="card" id="suggCard">
       <h2 style="font-size:16px">🔍 Món nấu được từ tồn kho</h2>
@@ -560,7 +565,22 @@ $('#fImport').addEventListener('submit', e => {
 });
 
 /* ---------- Nấu ăn ---------- */
-let draft = {rows: [], loaded: ''};
+let draft = {rows: [], loaded: '', editIds: null}; // editIds: tập id các lượt nấu đang được sửa (nếu có)
+const r2 = n => Math.round(n * 100) / 100;
+function refreshCookUI() {
+  const ed = !!draft.editIds;
+  $('#cConfirm').textContent = ed ? '💾 Lưu thay đổi lượt nấu' : '✅ Xác nhận nấu & trừ kho';
+  $('#cCancel').hidden = !ed;
+  $('#cEditNote').hidden = !ed;
+  if (ed) $('#cEditNote').textContent = 'Đang sửa lượt nấu: đổi tên món, ngày giờ, nguyên liệu hoặc số phần rồi bấm Lưu. Kho sẽ được tính lại.';
+}
+function withoutEditing(fn) { // tính kho như thể lượt đang sửa chưa từng nấu (để nhập lại số phần cho đúng)
+  if (!draft.editIds) return fn();
+  const bak = S.cooks; S.cooks = bak.filter(c => !draft.editIds.has(c.id));
+  try { return fn(); } finally { S.cooks = bak; }
+}
+const stockMapCook = () => withoutEditing(stockMap);
+function resetCook() { draft = {rows: [], loaded: '', editIds: null}; $('#cDish').value = ''; $('#cDate').value = nowLocal(); renderCookRows(); }
 $('#cDate').value = nowLocal();
 function loadDish(dish) {
   const sm = stockMap(), rows = S.recipes.filter(r => norm(r.dish) === norm(dish));
@@ -571,6 +591,7 @@ function loadDish(dish) {
 }
 $('#cDish').addEventListener('input', () => {
   const v = $('#cDish').value;
+  if (draft.editIds) return; // đang sửa lượt nấu: không tự thay nguyên liệu theo công thức
   if (norm(v) !== draft.loaded && S.recipes.some(r => norm(r.dish) === norm(v))) loadDish(v);
 });
 const needG = (r, s) => (s && Number(r.portions) > 0 ? Number(r.portions) * s.per : 0); // số gam cần = số phần x g/phần của kho
@@ -580,12 +601,13 @@ function cookMeta(r, s) { // dòng thông tin (tình trạng, tồn kho, số ga
 }
 function refreshCookRow(i) { // cập nhật tại chỗ, không vẽ lại cả danh sách (tránh mất vị trí con trỏ khi đang nhập)
   const row = $('#cookRows').children[i], r = draft.rows[i]; if (!row || !r) return;
-  const s = stockMap().get(norm(r.ingredient));
+  const s = stockMapCook().get(norm(r.ingredient));
   row.classList.toggle('over', !!(s && needG(r, s) > s.remaining + 0.05));
   row.querySelector('.meta').innerHTML = cookMeta(r, s);
 }
 function renderCookRows() {
-  const sm = stockMap(), names = computeStock().map(s => s.name);
+  refreshCookUI();
+  const sm = stockMapCook(), names = computeStock().map(s => s.name);
   const box = $('#cookRows');
   if (!draft.rows.length) {
     box.innerHTML = '<div class="empty" style="padding:16px">Chọn món có công thức để tự điền nguyên liệu,<br>hoặc bấm “Thêm nguyên liệu”.</div>'; return;
@@ -617,25 +639,29 @@ $('#cConfirm').addEventListener('click', () => {
   if (!dish) return toast('Hãy nhập tên món ăn');
   const rows = draft.rows.filter(r => r.checked && r.ingredient);
   if (!rows.length) return toast('Chưa chọn nguyên liệu nào để nấu');
+  const editIds = draft.editIds, bak = S.cooks;
+  if (editIds) S.cooks = bak.filter(c => !editIds.has(c.id)); // trả lại kho phần của lượt đang sửa rồi tính lại
+  const fail = msg => { S.cooks = bak; toast(msg); };
   const sm = stockMap(), need = new Map(), plan = [];
   for (const r of rows) {
     const p = Number(r.portions);
-    if (!(p > 0)) return toast(`Nhập số phần dùng cho “${r.ingredient}”`);
+    if (!(p > 0)) return fail(`Nhập số phần dùng cho “${r.ingredient}”`);
     const s = sm.get(norm(r.ingredient));
-    if (!s) return toast(`“${r.ingredient}” chưa có trong kho`);
-    const g = r1(p * s.per); // trừ kho theo gam = số phần x g/phần
+    if (!s) return fail(`“${r.ingredient}” chưa có trong kho`);
+    const same = r.keep && norm(r.keep.ingredient) === norm(r.ingredient) && r.keep.portions === p; // không đổi gì: giữ nguyên số gam đã ghi
+    const g = same ? r.keep.grams : r1(p * s.per); // trừ kho theo gam = số phần x g/phần
     plan.push({s, p, g}); need.set(norm(s.name), (need.get(norm(s.name)) || 0) + g);
   }
   for (const [k, g] of need) {
     const s = sm.get(k);
-    if (g > s.remaining + 0.05) return toast(`“${s.name}” chỉ còn ${pn(s.portionsLeft)} phần (${gm(s.remaining)}), không đủ để nấu`);
+    if (g > s.remaining + 0.05) return fail(`“${s.name}” chỉ còn ${pn(s.portionsLeft)} phần (${gm(s.remaining)}), không đủ để nấu`);
   }
   const ts = $('#cDate').value || nowLocal();
   plan.forEach(({s, p, g}) => S.cooks.push({id: uid(), ts, dish, ingredient: s.name, grams: g, portions: p}));
-  save();
-  draft = {rows: [], loaded: ''}; $('#cDish').value = ''; $('#cDate').value = nowLocal();
-  renderAll(); toast(`Đã ghi món “${dish}” và trừ kho`);
+  save(); resetCook();
+  renderAll(); toast(editIds ? `Đã cập nhật lượt nấu “${dish}”` : `Đã ghi món “${dish}” và trừ kho`);
 });
+$('#cCancel').addEventListener('click', resetCook);
 function renderSuggest(st) {
   const sm = new Map(st.map(s => [norm(s.name), s]));
   const dishes = [...new Set(S.recipes.map(r => r.dish))];
@@ -647,15 +673,26 @@ function renderSuggest(st) {
   $('#suggList').innerHTML = info.map(x => `<div class="sugg"><div class="grow"><b>${esc(x.d)}</b><div class="muted">${x.miss.length ? 'Thiếu: ' + esc(x.miss.join(', ')) : 'Đủ nguyên liệu'}</div></div>
     <button class="link" data-act="pick-dish" data-dish="${esc(x.d)}">Chọn món</button></div>`).join('');
 }
+function cookGroups() { // gom các nguyên liệu cùng một lần nấu (cùng món + cùng ngày giờ)
+  const groups = new Map();
+  for (const c of S.cooks) {
+    const k = c.ts + '|' + norm(c.dish);
+    if (!groups.has(k)) groups.set(k, {ts: c.ts, dish: c.dish, items: []});
+    groups.get(k).items.push(c);
+  }
+  return [...groups.values()].sort((a, b) => b.ts.localeCompare(a.ts) || a.dish.localeCompare(b.dish, 'vi'));
+}
 function renderCooks() {
-  const sm = stockMap(), list = [...S.cooks].sort((a, b) => b.ts.localeCompare(a.ts));
+  const sm = stockMap(), list = cookGroups();
   $('#cCount').textContent = list.length + ' lượt';
-  $('#cookList').innerHTML = list.length ? list.map(c => {
-    const st = sm.get(norm(c.ingredient)), p = c.portions > 0 ? c.portions : (st && st.per > 0 ? c.grams / st.per : null); // lượt cũ chỉ có gam: quy ra số phần theo kho
-    return `<div class="item"><div class="top"><span class="name">${esc(c.dish)}</span><span class="muted">${fmtTs(c.ts)}</span></div>
-    <div class="line" style="border:0;padding-bottom:0"><div class="grow">${esc(c.ingredient)} — <b>${p != null ? pn(p) + ' phần' : gm(c.grams)}</b>${p != null ? ` <span class="muted">(≈ ${gm(c.grams)})</span>` : ''}</div>
-    <button class="link danger" data-act="del-cook" data-id="${c.id}">🗑 Xóa</button></div></div>`;
-  }).join('') : '<div class="empty">Chưa nấu món nào.</div>';
+  $('#cookList').innerHTML = list.length ? list.map(g => `<div class="item"><div class="top"><span class="name">${esc(g.dish)}</span><span class="muted">${fmtTs(g.ts)}</span></div>
+    ${g.items.map(c => {
+      const st = sm.get(norm(c.ingredient)), p = c.portions > 0 ? c.portions : (st && st.per > 0 ? c.grams / st.per : null); // lượt cũ chỉ có gam: quy ra số phần theo kho
+      return `<div class="line"><div class="grow">${esc(c.ingredient)} — <b>${p != null ? pn(p) + ' phần' : gm(c.grams)}</b>${p != null ? ` <span class="muted">(≈ ${gm(c.grams)})</span>` : ''}</div>
+        <button class="link danger" data-act="del-cook" data-id="${c.id}" aria-label="Xóa nguyên liệu này">✕</button></div>`;
+    }).join('')}
+    <div class="row" style="margin-top:8px"><button class="link" data-act="edit-cook" data-ids="${g.items.map(c => c.id).join(',')}">✏️ Sửa lượt nấu</button><button class="link danger" data-act="del-session" data-ids="${g.items.map(c => c.id).join(',')}">🗑 Xóa cả lượt</button></div></div>`).join('')
+    : '<div class="empty">Chưa nấu món nào.</div>';
 }
 
 /* ---------- Công thức ---------- */
@@ -737,8 +774,23 @@ document.addEventListener('click', e => {
     S.cooks = S.cooks.filter(c => norm(c.ingredient) !== norm(i.name));
     if (editImport === id) resetImportForm();
     save(); renderAll(); toast('Đã xóa');
+  } else if (act === 'edit-cook') {
+    const ids = new Set(b.dataset.ids.split(',')), recs = S.cooks.filter(c => ids.has(c.id)); if (!recs.length) return;
+    const sm = stockMap();
+    draft = {editIds: ids, loaded: norm(recs[0].dish), rows: recs.map(c => {
+      const st = sm.get(norm(c.ingredient)), p = c.portions > 0 ? c.portions : (st && st.per > 0 ? r2(c.grams / st.per) : '');
+      return {ingredient: c.ingredient, portions: p, sugPortions: 0, checked: true, keep: {ingredient: c.ingredient, portions: p, grams: c.grams}};
+    })};
+    $('#cDish').value = recs[0].dish; $('#cDate').value = recs[0].ts;
+    show('nau'); renderCookRows();
+  } else if (act === 'del-session') {
+    const ids = new Set(b.dataset.ids.split(','));
+    if (!confirm(`Xóa cả lượt nấu này (${ids.size} nguyên liệu)? Nguyên liệu sẽ được cộng lại vào kho.`)) return;
+    if (draft.editIds && [...ids].some(i => draft.editIds.has(i))) resetCook();
+    S.cooks = S.cooks.filter(c => !ids.has(c.id)); save(); renderAll(); toast('Đã xóa và hoàn lại kho');
   } else if (act === 'del-cook') {
-    if (!confirm('Xóa lượt nấu này? Nguyên liệu sẽ được cộng lại vào kho.')) return;
+    if (!confirm('Xóa nguyên liệu này khỏi lượt nấu? Phần đã dùng sẽ được cộng lại vào kho.')) return;
+    if (draft.editIds && draft.editIds.has(id)) resetCook();
     S.cooks = S.cooks.filter(c => c.id !== id); save(); renderAll(); toast('Đã xóa và hoàn lại kho');
   } else if (act === 'del-row') {
     draft.rows.splice(+b.dataset.i, 1); renderCookRows();
