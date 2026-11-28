@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6f4f">
+<title>Bếp Thông Minh Chúng Tôi</title>
+<style>
+:root{
+  --bg:#f5f3ee; --card:#fff; --ink:#1f2a24; --muted:#6b7770; --line:#e3e0d6;
+  --brand:#2f6f4f; --brand-ink:#fff; --input:#fff8d6; --input-line:#e8d98a;
+  --ok:#2f6f4f; --ok-bg:#e3f1ea; --low:#a86a00; --low-bg:#fdf0d5; --out:#b3261e; --out-bg:#fbe4e2; --none:#5d6761; --none-bg:#e8eae7;
+  --danger:#b3261e;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#141916; --card:#1d2420; --ink:#e8ede9; --muted:#95a39a; --line:#2f3a34;
+    --brand:#58b98a; --brand-ink:#0d1a13; --input:#2c2a14; --input-line:#5c5426;
+    --ok:#7bd1a3; --ok-bg:#1f3a2c; --low:#f0b756; --low-bg:#3b2f14; --out:#ff8a80; --out-bg:#43201d; --none:#aab3ad; --none-bg:#2a322d;
+    --danger:#ff8a80;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;max-width:100%;overflow-x:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--brand);color:var(--brand-ink);padding:14px 16px calc(14px);padding-top:max(14px,env(safe-area-inset-top))}
+header .wrap{max-width:720px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:19px;margin:0}
+header p{margin:0;font-size:13px;opacity:.85}
+header .pill{background:rgba(255,255,255,.2);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600;white-space:nowrap}
+/* form công thức: nhiều nguyên liệu */
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.rrow:first-child{border-top:0}
+.rrow .rnote{grid-column:1 / 3;display:flex;gap:8px}
+.rrow .rnote input{flex:1}
+header .side{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.sync{font-size:12px;opacity:.92;white-space:nowrap}
+.sync[data-s=offline]{background:#fff3cd;color:#7a4b00;padding:1px 9px;border-radius:99px;font-weight:700;opacity:1}
+#loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;font-weight:600;color:var(--muted)}
+#loading[hidden]{display:none}
+main{max-width:720px;margin:0 auto;padding:16px}
+.view[hidden]{display:none}
+h2{font-size:18px;margin:0 0 4px}
+.hint{color:var(--muted);font-size:13.5px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.field{margin-bottom:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select,textarea{width:100%;min-width:0;max-width:100%;font:inherit;color:var(--ink);padding:10px 12px;border-radius:10px;border:1.5px solid var(--input-line);background:var(--input);min-height:44px}
+input[type=date],input[type=datetime-local]{background:#e6f1fb;border-color:#a9c9e8;display:block;min-width:0;max-width:100%}
+@media (prefers-color-scheme:dark){input[type=date],input[type=datetime-local]{background:#1d2b38;border-color:#35526b}}
+input:focus,select:focus{outline:2px solid var(--brand);outline-offset:1px}
+input[type=checkbox]{width:24px;height:24px;min-height:0;accent-color:var(--brand)}
+.calc{background:var(--none-bg);border-radius:10px;padding:9px 12px;font-size:14px;color:var(--muted);margin-bottom:10px}
+.calc b{color:var(--ink)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600}
+.btn{background:var(--brand);color:var(--brand-ink)}
+.btn.block{width:100%}
+.btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--brand)}
+.btn.small,.link{min-height:36px;padding:6px 12px;font-size:14px}
+.link{background:var(--none-bg);color:var(--ink)}
+.link.danger{color:var(--danger)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.between{justify-content:space-between}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.item .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;align-items:baseline}
+.item .top+.line{border-top:0}
+.sugg .grow{min-width:0}
+.sugg button{flex-shrink:0}
+.item,.card{min-width:0}
+.item .name{font-weight:700}
+.muted{color:var(--muted);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:6px;margin:8px 0}
+.stats div{background:var(--bg);border-radius:8px;padding:6px 8px;font-weight:600;font-size:14.5px}
+.stats small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.b-ok{background:var(--ok-bg);color:var(--ok)} .b-low{background:var(--low-bg);color:var(--low)} .b-out{background:var(--out-bg);color:var(--out)} .b-none{background:var(--none-bg);color:var(--none)}
+.bar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--ok)} .bar.low i{background:var(--low)} .bar.out i{background:var(--out)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.chip{background:var(--card);border:1.5px solid var(--line);color:var(--ink);white-space:nowrap;min-height:38px;padding:6px 14px;border-radius:99px}
+.chip.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.empty{text-align:center;color:var(--muted);padding:28px 12px;border:2px dashed var(--line);border-radius:14px}
+.cookrow{display:grid;grid-template-columns:28px minmax(0,1fr) 96px;gap:8px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.cookrow:first-child{border-top:0}
+.cookrow .info{grid-column:2 / 4;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.cookrow.over input[type=number]{border-color:var(--out)}
+.sugg{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.sugg:first-of-type{border-top:0}
+.group h3{margin:0 0 6px;font-size:16px}
+.line{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.line .grow{flex:1;min-width:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav .wrap{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav button{background:transparent;color:var(--muted);border-radius:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;padding:8px 2px;min-height:60px}
+nav button span{font-size:21px;line-height:1}
+nav button.on{color:var(--brand)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="loading" hidden>⏳ Đang tải dữ liệu online…</div>
+<header>
+  <div class="wrap">
+    <div><h1>🧺 Bếp Thông Minh Chúng Tôi</h1><p>Kho thực phẩm &amp; Thực đơn</p></div>
+    <div class="side"><div class="pill" id="khoCount">Kho: 0</div><div class="sync" id="sync" data-s="loading">⏳ Đang tải…</div></div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. NHẬP KHO -->
+  <section class="view" id="v-nhap">
+    <h2>📥 Nhập Kho &amp; Chia Phần</h2>
+    <p class="hint">Nhập nguyên liệu mới mua. Tên không được trùng nhau.</p>
+    <form class="card" id="fImport" autocomplete="off">
+      <div class="field"><label for="iName">Nguyên liệu</label><input id="iName" placeholder="VD: Ba rọi heo" required></div>
+      <div class="two">
+        <div class="field"><label for="iGrams">Khối lượng (g)</label><input id="iGrams" type="number" inputmode="decimal" step="any" min="0" placeholder="830" required></div>
+        <div class="field"><label for="iPortions">Số phần chia</label><input id="iPortions" type="number" inputmode="numeric" step="1" min="1" value="1" required></div>
+      </div>
+      <div class="field"><label for="iDate">Ngày nhập</label><input id="iDate" type="date"></div>
+      <div class="calc" id="iCalc">Mỗi phần: <b>—</b></div>
+      <div class="row"><button class="btn" style="flex:1" id="iSubmit">＋ Thêm vào kho</button><button type="button" class="btn ghost" id="iCancel" hidden>Hủy sửa</button></div>
+    </form>
+    <div class="row between" style="margin-bottom:8px"><h2 style="font-size:16px">Lịch sử nhập hàng</h2><span class="muted" id="iCount"></span></div>
+    <div id="importList"></div>
+  </section>
+
+  <!-- 2. TỒN KHO -->
+  <section class="view" id="v-ton" hidden>
+    <h2>📦 Tồn Kho Hiện Tại</h2>
+    <p class="hint">Tự tính từ Nhập kho và Nấu ăn. Cân lại thấy khác thì bấm <b>✏️ Sửa tồn kho</b> để cập nhật số thực tế.</p>
+    <div class="field"><input id="sSearch" type="search" placeholder="🔍 Tìm nguyên liệu..." style="background:var(--card);border-color:var(--line)"></div>
+    <div class="chips" id="sChips">
+      <button class="chip on" data-filter="all">Tất cả</button>
+      <button class="chip" data-filter="ok">Còn đủ</button>
+      <button class="chip" data-filter="low">Sắp hết</button>
+      <button class="chip" data-filter="out">Hết hàng</button>
+    </div>
+    <div id="stockList"></div>
+  </section>
+
+  <!-- 3. NẤU ĂN -->
+  <section class="view" id="v-nau" hidden>
+    <h2>🍳 Thực Đơn &amp; Nấu Ăn</h2>
+    <p class="hint">Chọn món, nhập số phần dùng của từng nguyên liệu rồi bấm xác nhận để trừ kho.</p>
+    <div class="card">
+      <div class="field"><label for="cDish">Tên món ăn</label><input id="cDish" list="dishList" placeholder="Chọn từ công thức hoặc gõ tên mới" autocomplete="off"></div>
+      <div class="field"><label for="cDate">Ngày giờ nấu</label><input id="cDate" type="datetime-local"></div>
+      <div class="calc" id="cEditNote" hidden></div>
+      <div id="cookRows"></div>
+      <div class="row" style="margin-top:8px"><button class="link" id="cAddRow" type="button">＋ Thêm nguyên liệu</button></div>
+      <div class="row" style="margin-top:12px"><button class="btn" style="flex:1" id="cConfirm">✅ Xác nhận nấu &amp; trừ kho</button><button type="button" class="btn ghost" id="cCancel" hidden>Hủy sửa</button></div>
+    </div>
+    <div class="card" id="suggCard">
+      <h2 style="font-size:16px">🔍 Món nấu được từ tồn kho</h2>
+      <div id="suggList"></div>
+    </div>
+    <div class="row between" style="margin-bottom:8px"><h2 style="font-size:16px">📝 Lịch sử nấu ăn</h2><span class="muted" id="cCount"></span></div>
+    <div id="cookList"></div>
+  </section>
+
+  <!-- 4. CÔNG THỨC -->
+  <section class="view" id="v-congthuc" hidden>
+    <h2>📖 Công Thức Món Ăn</h2>
+    <p class="hint">Nhập nhiều nguyên liệu cho một món rồi lưu một lần. Số phần tính theo số phần chia của nguyên liệu trong kho (có thể nhập 0,5 hoặc 1,5). Bấm ✏️ Sửa món để chỉnh cả món.</p>
+    <form class="card" id="fRecipe" autocomplete="off">
+      <div class="field"><label for="rDish">Tên món ăn</label><input id="rDish" list="dishList" placeholder="VD: Ba rọi kho tiêu" required></div>
+      <label>Nguyên liệu và số phần sử dụng</label>
+      <div id="rRows"></div>
+      <button type="button" class="link" id="rAddRow" style="margin:6px 0 14px">＋ Thêm nguyên liệu</button>
+      <div class="row"><button class="btn" style="flex:1" id="rSubmit">💾 Lưu công thức</button><button type="button" class="btn ghost" id="rCancel" hidden>Hủy sửa</button></div>
+    </form>
+    <div id="recipeList"></div>
+  </section>
+
+  <!-- 5. CÀI ĐẶT -->
+  <section class="view" id="v-caidat" hidden>
+    <h2>⚙️ Dữ liệu &amp; Sao lưu</h2>
+    <p class="hint">Mọi thay đổi được tự động lưu <b>online</b> trên máy chủ, nên mở trên điện thoại hay máy tính đều thấy cùng một kho. Nếu mất mạng, app giữ tạm trên máy rồi tự lưu lên khi có mạng lại. File sao lưu chỉ là bản dự phòng thêm.</p>
+    <div class="card"><button class="btn block" id="bSync">🔄 Đồng bộ ngay</button></div>
+    <div class="card">
+      <button class="btn block" id="bExport">⬇️ Xuất file sao lưu (.json)</button>
+      <div style="height:10px"></div>
+      <button class="btn ghost block" id="bImport">⬆️ Nhập từ file sao lưu</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+    </div>
+    <div class="card">
+      <button class="btn ghost block" id="bSeed">📥 Nạp lại dữ liệu từ file Excel</button>
+      <div style="height:10px"></div>
+      <button class="link danger block" id="bReset" style="width:100%">🗑 Xóa toàn bộ dữ liệu</button>
+    </div>
+  </section>
+</main>
+
+<datalist id="dishList"></datalist>
+<datalist id="ingList"></datalist>
+
+<nav><div class="wrap" id="tabs">
+  <button data-tab="nhap"><span>📥</span>Nhập kho</button>
+  <button data-tab="ton"><span>📦</span>Tồn kho</button>
+  <button data-tab="nau"><span>🍳</span>Nấu ăn</button>
+  <button data-tab="congthuc"><span>📖</span>Công thức</button>
+  <button data-tab="caidat"><span>⚙️</span>Dữ liệu</button>
+</div></nav>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2 = n => String(n).padStart(2, '0');
+const nf = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 1});
+const r1 = n => Math.round(n * 10) / 10;
+const num = n => nf.format(r1(n));
+const nf2 = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 2});
+const pn = n => nf2.format(Math.round(n * 100) / 100); // số phần: tối đa 2 chữ số thập phân
+const gm = n => num(n) + ' g';
+const norm = s => String(s || '').trim().toLowerCase();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; };
+const nowLocal = () => { const d = new Date(); return `${todayStr()}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const dmy = iso => String(iso).slice(0, 10).split('-').reverse().join('/');
+const fmtTs = ts => dmy(ts) + (ts.length > 10 ? ' ' + ts.slice(11, 16) : '');
+
+/* ---------- Dữ liệu từ file Excel "Bếp Thông Minh Chúng Tôi" ---------- */
+const SEED = {
+  imports: [ // [nguyên liệu, ngày nhập, khối lượng g, số phần chia]
+    ["Xương cốt lết heo", "2026-11-23", 770, 4],
+    ["Hành baro Đà Lạt", "2026-11-23", 380, 4],
+    ["Bí đỏ hồ lô", "2026-11-23", 390, 1],
+    ["Rau dền con", "2026-11-23", 300, 2],
+    ["Xà lách thủy tinh Đà Lạt", "2026-11-23", 430, 2],
+    ["Tôm thẻ tươi", "2026-11-23", 430, 4],
+    ["Ba rọi heo", "2026-11-23", 830, 5],
+    ["Cá cam Nhật", "2026-11-23", 1030, 4],
+    ["Ếch làm sạch", "2026-11-23", 540, 2],
+    ["Rau lang", "2026-11-23", 500, 1],
+    ["Cóc cây", "2026-11-23", 470, 1],
+    ["Cá nục (10 con)", "2026-11-23", 500, 1],
+    ["Dưa leo", "2026-11-23", 492, 2],
+    ["Tỏi cô đơn 1", "2026-11-23", 50, 5],
+    ["Tỏi cô đơn 2", "2026-11-23", 50, 5],
+    ["Tỏi cô đơn 3", "2026-11-23", 50, 5],
+    ["Tỏi cô đơn 4", "2026-11-23", 50, 5],
+    ["Bún", "2026-11-24", 250, 1]
+  ],
+  recipes: [ // [món, nguyên liệu, định lượng g, ghi chú]
+    ["Canh bí đỏ xương heo", "Xương cốt lết heo", 250, "Hầm mềm lấy nước ngọt"],
+    ["Canh bí đỏ xương heo", "Bí đỏ hồ lô", 200, "Cắt miếng vừa ăn"],
+    ["Canh bí đỏ xương heo", "Hành baro Đà Lạt", 50, "Nêm thơm sau cùng"],
+    ["Bò xào hành baro", "Thăn ngoại bò", 250, "Thái lát mỏng, ướp tỏi"],
+    ["Bò xào hành baro", "Hành baro Đà Lạt", 100, "Thái xéo, xào lửa lớn"],
+    ["Salad bò xà lách", "Thăn ngoại bò", 200, "Áp chảo chín vừa"],
+    ["Salad bò xà lách", "Xà lách thủy tinh Đà Lạt", 200, "Rửa sạch, trộn dầu giấm"],
+    ["Canh rau dền nấu tôm", "Rau dền con", 150, "Nhặt ngọn non"],
+    ["Canh rau dền nấu tôm", "Tôm thẻ tươi", 200, "Bóc vỏ, băm sơ"],
+    ["Ba rọi kho tiêu", "Ba rọi heo", 300, "Cắt miếng vuông, kho lửa nhỏ"],
+    ["Ba rọi kho tiêu", "Hành baro Đà Lạt", 50, "Phi thơm cùng nước màu"],
+    ["Cá cam Nhật áp chảo", "Cá cam Nhật", 250, "Áp chảo vàng đều hai mặt"],
+    ["Cá cam Nhật áp chảo", "Xà lách thủy tinh Đà Lạt", 200, "Ăn kèm chống ngán"],
+    ["Ếch xào sả ớt", "Ếch làm sạch", 250, "Chặt miếng vừa ăn, ướp gia vị"],
+    ["Ếch xào sả ớt", "Hành baro Đà Lạt", 50, "Xào thơm cùng sả ớt"],
+    ["Rau lang luộc chấm kho quẹt", "Rau lang", 200, "Luộc chín tới giữ màu xanh"],
+    ["Rau lang luộc chấm kho quẹt", "Ba rọi heo", 150, "Thái hạt lựu làm kho quẹt"],
+    ["Tôm rim ba rọi", "Tôm thẻ tươi", 200, "Cắt râu, rim săn"],
+    ["Tôm rim ba rọi", "Ba rọi heo", 200, "Thắng mỡ nhẹ trước khi rim"],
+    ["Tôm rim ba rọi", "Hành baro Đà Lạt", 50, "Rắc lên mặt khi tắt bếp"],
+    ["Bún mắm nêm", "Bún", 250, "Trụng nước sôi để ráo"],
+    ["Bún mắm nêm", "Dưa leo", 246, "Rửa sạch, thái lát"],
+    ["Bún mắm nêm", "Ba rọi heo", 166, "Luộc chín thái mỏng"],
+    ["Cá nục chiên giòn", "Cá nục (10 con)", 500, "Làm sạch, chiên giòn chấm mắm tỏi"]
+  ],
+  cooks: [ // [ngày giờ nấu, món, nguyên liệu, số lượng dùng g]
+    ["2026-11-23T17:30", "cóc", "Cóc cây", 235],
+    ["2026-11-23T17:43", "cá nục", "Cá nục (10 con)", 500],
+    ["2026-11-23T18:22", "tôm", "Tôm thẻ tươi", 215],
+    ["2026-11-23T19:07", "tôm", "Tôm thẻ tươi", 107.5],
+    ["2026-11-23T19:20", "leo", "Dưa leo", 246],
+    ["2026-11-23T19:22", "rau", "Rau dền con", 150],
+    ["2026-11-23T20:50", "tỏi", "Tỏi cô đơn 1", 10],
+    ["2026-11-24T11:23", "bún mắm nêm", "Bún", 250],
+    ["2026-11-24T11:25", "bún mắm nêm", "Dưa leo", 246],
+    ["2026-11-24T11:29", "bún mắm nêm", "Ba rọi heo", 166],
+    ["2026-11-24T20:12", "Ếch xào sả ớt", "Ếch làm sạch", 250],
+    ["2026-11-24T20:12", "Ếch xào sả ớt", "Hành baro Đà Lạt", 50],
+    ["2026-11-25T07:48", "Canh bí đỏ xương heo", "Xương cốt lết heo", 250],
+    ["2026-11-25T07:48", "Canh bí đỏ xương heo", "Bí đỏ hồ lô", 200],
+    ["2026-11-25T20:34", "Rau lang luộc chấm kho quẹt", "Rau lang", 200]
+  ]
+};
+function seedData() {
+  return {
+    imports: SEED.imports.map(([name, date, grams, portions]) => ({id: uid(), name, date, grams, portions})),
+    recipes: SEED.recipes.map(([dish, ingredient, grams, note]) => ({id: uid(), dish, ingredient, grams, note})),
+    cooks: SEED.cooks.map(([ts, dish, ingredient, grams]) => ({id: uid(), ts, dish, ingredient, grams}))
+  };
+}
+
+/* ---------- Dữ liệu: lưu online (API /api/data) + bản tạm trên máy ---------- */
+const CACHE_KEY = 'bep-thong-minh-v2';   // bản sao trên máy: {data, version, dirty}
+const LEGACY_KEY = 'bep-thong-minh-v1';  // bản cũ chỉ lưu trên trình duyệt
+const emptyData = () => ({imports: [], recipes: [], cooks: []});
+let S, serverVersion = null, dirty = false, seq = 0, hasCache = false;
+(function init() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY));
+    if (c && c.data && Array.isArray(c.data.imports)) {
+      S = clean(c.data); serverVersion = Number.isInteger(c.version) ? c.version : null; dirty = !!c.dirty; hasCache = true; return;
+    }
+  } catch (e) {}
+  try { // dữ liệu bản cũ trên máy này: giữ lại để tải lên nếu máy chủ còn trống
+    const d = JSON.parse(localStorage.getItem(LEGACY_KEY));
+    if (d && Array.isArray(d.imports)) { S = clean(d); return; }
+  } catch (e) {}
+  S = clean(seedData()); // lần đầu tiên: dữ liệu từ file Excel (chỉ được tải lên nếu máy chủ còn trống)
+})();
+function clean(d) {
+  const imports = (d.imports || []).filter(x => x && x.name && x.grams > 0);
+  const per = new Map(imports.map(i => [norm(i.name), i.grams / (i.portions || 1)])); // g / phần của từng nguyên liệu trong kho
+  const recipes = (d.recipes || []).filter(x => x && x.dish && x.ingredient).map(r => {
+    if (r.portions > 0) return r;
+    // công thức cũ ghi bằng gam -> đổi sang số phần theo g/phần của nguyên liệu trong kho
+    const p = per.get(norm(r.ingredient)), g = Number(r.grams) || 0, rest = {...r}; delete rest.grams;
+    if (p > 0 && g > 0) return {...rest, portions: Math.round(g / p * 100) / 100};
+    return {...rest, portions: 1, note: [r.note, g > 0 ? `trước đây ghi ${g} g` : ''].filter(Boolean).join(' · ')}; // chưa có trong kho: không đổi được
+  });
+  return {imports, recipes, cooks: (d.cooks || []).filter(x => x && x.ingredient && x.grams > 0)};
+}
+function cacheLocal() {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({data: S, version: serverVersion, dirty})); } catch (e) {}
+}
+const SYNC_TEXT = {ok: '☁️ Đã lưu online', saving: '⏳ Đang lưu online…', pending: '⏳ Đang lưu online…', offline: '⚠️ Chưa lưu được online', loading: '⏳ Đang tải…'};
+function setSync(state, detail) {
+  const el = $('#sync'); el.textContent = SYNC_TEXT[state]; el.dataset.s = state; el.title = detail || '';
+}
+async function api(method, body) {
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const res = await fetch('/api/data', {method, cache: 'no-store', signal: ctrl.signal,
+      headers: body ? {'Content-Type': 'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined});
+    let json = null; try { json = await res.json(); } catch (e) {}
+    return {status: res.status, body: json};
+  } finally { clearTimeout(timer); }
+}
+function adopt(r) { // dùng dữ liệu từ máy chủ
+  S = clean(r.data || emptyData()); serverVersion = r.version; dirty = false; cacheLocal();
+  draft = {rows: [], loaded: ''}; renderAll();
+}
+let pushing = false, pushAgain = false, syncing = false, pushTimer, retryTimer;
+function save() { dirty = true; seq++; cacheLocal(); setSync('pending'); schedulePush(); }
+function schedulePush() { clearTimeout(pushTimer); pushTimer = setTimeout(push, 400); }
+function scheduleRetry() { clearTimeout(retryTimer); retryTimer = setTimeout(() => dirty ? push() : pull(), 15000); }
+async function push() {
+  if (pushing || syncing) { pushAgain = true; return; }
+  if (serverVersion === null) return pull(); // chưa biết bản trên máy chủ: kiểm tra trước khi ghi
+  pushing = true; const mySeq = seq; let failed = false; setSync('saving');
+  try {
+    const r = await api('PUT', {baseVersion: serverVersion, data: S});
+    if (r.status === 200) {
+      serverVersion = r.body.version; if (mySeq === seq) dirty = false; cacheLocal(); setSync(dirty ? 'pending' : 'ok');
+    } else if (r.status === 409) {
+      adopt(r.body); setSync('ok');
+      toast('Thiết bị khác vừa cập nhật kho. Đã tải bản mới nhất, hãy thao tác lại nhé.');
+    } else throw new Error('Máy chủ trả về lỗi ' + r.status);
+  } catch (e) { failed = true; setSync('offline', String(e && e.message || e)); scheduleRetry(); }
+  finally {
+    pushing = false;
+    if ((pushAgain || dirty) && !failed) { pushAgain = false; schedulePush(); } else pushAgain = false;
+  }
+}
+async function pull(manual) {
+  if (syncing || pushing) return;
+  syncing = true; let next = null;
+  try {
+    const r = await api('GET');
+    if (r.status !== 200 || !r.body) throw new Error('Máy chủ trả về lỗi ' + r.status);
+    const {version} = r.body;
+    if (version === 0) { serverVersion = 0; dirty = true; seq++; cacheLocal(); next = push; }        // máy chủ trống: tải dữ liệu hiện có lên
+    else if (dirty && serverVersion !== version) {                                                  // xung đột
+      if (confirm('Dữ liệu online đã được thiết bị khác thay đổi, trong khi máy này có thay đổi chưa lưu lên được.\n\nOK = dùng dữ liệu online (bỏ thay đổi chưa lưu trên máy này)\nHủy = giữ dữ liệu trên máy này và ghi đè lên online')) adopt(r.body);
+      else { serverVersion = version; cacheLocal(); next = push; }
+    } else if (dirty) next = push;                                                                  // chỉ còn thay đổi của máy này
+    else if (serverVersion !== version) adopt(r.body);                                              // có bản mới hơn từ thiết bị khác
+    if (!next) { setSync('ok'); if (manual) toast('Đã đồng bộ dữ liệu online'); }
+  } catch (e) { setSync('offline', String(e && e.message || e)); scheduleRetry(); if (manual) toast('Chưa kết nối được máy chủ'); }
+  finally { syncing = false; }
+  if (next) await next();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dirty ? push() : pull(); });
+window.addEventListener('online', () => dirty ? push() : pull());
+setInterval(() => { if (!document.hidden && !dirty && !pushing) pull(); }, 60000);
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------- Tính tồn kho ---------- */
+function computeStock() {
+  const used = new Map();
+  for (const c of S.cooks) { const k = norm(c.ingredient); used.set(k, (used.get(k) || 0) + c.grams); }
+  return S.imports.map(i => {
+    const u = used.get(norm(i.name)) || 0;
+    const adj = i.adj || 0; // điều chỉnh thủ công khi cân lại / kiểm kho (có thể âm hoặc dương)
+    const remaining = Math.max(0, r1(i.grams + adj - u));
+    const per = i.grams / i.portions;
+    const ratio = Math.min(1, remaining / i.grams);
+    const manual = remaining > 0 && (i.manual === 'ok' || i.manual === 'low') ? i.manual : null; // tình trạng đặt tay
+    const status = remaining <= 0 ? 'out' : manual || (ratio <= 0.25 ? 'low' : 'ok');
+    return {...i, manual, per, used: u, remaining, ratio, portionsLeft: per > 0 ? remaining / per : 0, consumedPortions: per > 0 ? Math.max(0, i.grams - remaining) / per : 0, status};
+  });
+}
+const STATUS = {ok: 'Còn đủ', low: 'Sắp hết', out: 'Hết hàng', none: 'Chưa có trong kho'};
+const badge = s => `<span class="badge b-${s}">${STATUS[s]}</span>`;
+const stockMap = () => new Map(computeStock().map(s => [norm(s.name), s]));
+
+/* ---------- Điều hướng ---------- */
+const TABS = ['nhap', 'ton', 'nau', 'congthuc', 'caidat'];
+function show(tab) {
+  if (!TABS.includes(tab)) tab = 'nhap';
+  TABS.forEach(t => { $('#v-' + t).hidden = t !== tab; });
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+  window.scrollTo(0, 0);
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+/* ---------- Vẽ giao diện ---------- */
+function renderAll() {
+  const st = computeStock();
+  $('#khoCount').textContent = 'Kho: ' + st.filter(s => s.remaining > 0).length;
+  $('#ingList').innerHTML = st.map(s => `<option value="${esc(s.name)}">`).join('');
+  $('#dishList').innerHTML = [...new Set(S.recipes.map(r => r.dish))].map(d => `<option value="${esc(d)}">`).join('');
+  renderImports(st); renderStock(st); renderCookRows(); renderSuggest(st); renderCooks(); renderRecipes();
+}
+
+function renderImports(st) {
+  $('#iCount').textContent = st.length + ' mặt hàng';
+  const list = [...st].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'vi'));
+  $('#importList').innerHTML = list.length ? list.map(s => `
+    <div class="item">
+      <div class="top"><span class="name">${esc(s.name)}</span><span class="muted">${dmy(s.date)}</span></div>
+      <div class="stats">
+        <div><small>Nhập</small>${gm(s.grams)}</div>
+        <div><small>Số phần</small>${num(s.portions)}</div>
+        <div><small>g / phần</small>${num(s.per)}</div>
+        <div><small>Đã nấu</small>${gm(s.used)}</div>
+        <div><small>Còn lại</small>${gm(s.remaining)}</div>
+      </div>
+      <div class="row"><button class="link" data-act="edit-import" data-id="${s.id}">✏️ Sửa</button><button class="link danger" data-act="del-import" data-id="${s.id}">🗑 Xóa</button></div>
+    </div>`).join('') : '<div class="empty">Chưa có nguyên liệu nào.<br>Thêm nguyên liệu đầu tiên ở form phía trên.</div>';
+}
+
+let stockFilter = 'all', editStock = null;
+function renderStock(st) {
+  const q = norm($('#sSearch').value);
+  const list = st.filter(s => (stockFilter === 'all' || s.status === stockFilter) && norm(s.name).includes(q))
+    .sort((a, b) => ({out: 0, low: 1, ok: 2}[a.status] - {out: 0, low: 1, ok: 2}[b.status]) || a.name.localeCompare(b.name, 'vi'));
+  $('#stockList').innerHTML = list.length ? list.map(s => `
+    <div class="item">
+      <div class="top"><span class="name">${esc(s.name)}</span>${badge(s.status)}</div>
+      <div class="bar ${s.status === 'ok' ? '' : s.status}"><i style="width:${Math.round(s.ratio * 100)}%"></i></div>
+      <div class="stats">
+        <div><small>Còn lại</small>${gm(s.remaining)}</div>
+        <div><small>Tổng nhập</small>${gm(s.grams)}</div>
+        <div><small>Tỷ lệ</small>${num(s.ratio * 100)}%</div>
+        <div><small>Còn (phần)</small>${num(s.portionsLeft)}</div>
+        <div><small>Đã dùng (phần)</small>${num(s.consumedPortions)}</div>
+        <div><small>g / phần</small>${num(s.per)}</div>
+      </div>
+      ${s.manual ? `<div class="muted" style="margin-bottom:6px">Tình trạng đang đặt thủ công: ${STATUS[s.manual]}</div>` : ''}
+      ${s.adj ? `<div class="muted" style="margin-bottom:6px">Đã điều chỉnh ${s.adj > 0 ? '+' : ''}${num(s.adj)} g so với số liệu nhập/nấu</div>` : ''}
+      ${editStock === s.id ? `<form class="sedit" data-id="${s.id}" data-grams="${s.grams}" autocomplete="off">
+        <div class="two">
+          <div class="field"><label>Đã dùng (phần)</label><input name="used" type="number" inputmode="decimal" step="any" min="0" value="${r1(s.consumedPortions)}"></div>
+          <div class="field"><label>Còn lại thực tế (g)</label><input name="rem" type="number" inputmode="decimal" step="any" min="0" value="${r1(s.remaining)}" required></div>
+        </div>
+        <div class="two">
+          <div class="field"><label>Số phần chia</label><input name="portions" type="number" inputmode="numeric" step="1" min="1" value="${esc(s.portions)}" required></div>
+          <div class="field"><label>Tình trạng</label><select name="status">
+            ${[['auto', 'Tự động'], ['ok', 'Còn đủ'], ['low', 'Sắp hết'], ['out', 'Hết hàng']].map(([v, t]) => `<option value="${v}" ${v === (s.manual || 'auto') ? 'selected' : ''}>${t}</option>`).join('')}
+          </select></div>
+        </div>
+        <div class="muted" style="margin-bottom:8px">Sửa “Đã dùng (phần)” thì số gam còn lại tự tính theo (và ngược lại).</div>
+        <div class="row"><button class="btn small" type="submit">💾 Lưu</button><button class="link" type="button" data-act="cancel-stock">Hủy</button></div>
+      </form>` : `<div class="row"><button class="link" data-act="edit-stock" data-id="${s.id}">✏️ Sửa tồn kho</button></div>`}
+    </div>`).join('') : `<div class="empty">${st.length ? 'Không có nguyên liệu phù hợp bộ lọc.' : 'Kho đang trống. Hãy nhập hàng ở tab Nhập kho.'}</div>`;
+}
+$('#stockList').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, id = f.dataset.id, imp = S.imports.find(i => i.id === id); if (!imp) return;
+  const stt = f.status.value; let rem = parseFloat(f.rem.value); const portions = parseFloat(f.portions.value);
+  if (stt === 'out') rem = 0; // chọn "Hết hàng" thì số còn lại về 0
+  if (!(rem >= 0)) return toast('Số còn lại phải từ 0 trở lên');
+  if ((stt === 'ok' || stt === 'low') && !(rem > 0)) return toast('Còn lại đang là 0 g. Hãy nhập số lượng còn để đặt “Còn đủ” hoặc “Sắp hết”');
+  if (!(portions >= 1)) return toast('Số phần chia tối thiểu là 1');
+  const used = computeStock().find(x => x.id === id).used;
+  const adj = r1(rem - (imp.grams - used)); // chênh lệch giữa số thực tế và số tính từ nhập/nấu
+  if (Math.abs(adj) < 0.05) delete imp.adj; else imp.adj = adj;
+  if (stt === 'ok' || stt === 'low') imp.manual = stt; else delete imp.manual;
+  imp.portions = portions; editStock = null;
+  save(); renderAll(); toast(`Đã cập nhật tồn kho “${imp.name}”`);
+});
+function syncStockForm(f, src) { // liên kết "Đã dùng (phần)" <-> "Còn lại (g)" theo tổng nhập và số phần chia
+  const grams = parseFloat(f.dataset.grams), portions = Math.max(1, parseFloat(f.portions.value) || 1), per = grams / portions;
+  if (src === 'used') { const u = parseFloat(f.used.value); if (u >= 0) f.rem.value = r1(Math.max(0, grams - u * per)); }
+  else { const r = parseFloat(f.rem.value); if (r >= 0) f.used.value = r1(Math.max(0, grams - r) / per); }
+}
+$('#stockList').addEventListener('input', e => {
+  const f = e.target.form; if (!f || !f.classList.contains('sedit')) return;
+  if (e.target.name === 'used') syncStockForm(f, 'used');
+  else if (e.target.name === 'rem' || e.target.name === 'portions') syncStockForm(f, 'rem');
+});
+$('#stockList').addEventListener('change', e => {
+  if (e.target.name === 'status' && e.target.value === 'out') { e.target.form.rem.value = 0; syncStockForm(e.target.form, 'rem'); }
+});
+$('#sSearch').addEventListener('input', () => renderStock(computeStock()));
+$('#sChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-filter]'); if (!b) return;
+  stockFilter = b.dataset.filter;
+  $$('#sChips .chip').forEach(c => c.classList.toggle('on', c === b));
+  renderStock(computeStock());
+});
+
+/* ---------- Nhập kho: form ---------- */
+let editImport = null;
+$('#iDate').value = todayStr();
+function updateCalc() {
+  const g = parseFloat($('#iGrams').value), p = parseFloat($('#iPortions').value);
+  $('#iCalc').innerHTML = 'Mỗi phần: <b>' + (g > 0 && p >= 1 ? gm(g / p) : '—') + '</b>';
+}
+['#iGrams', '#iPortions'].forEach(s => $(s).addEventListener('input', updateCalc));
+function resetImportForm() {
+  editImport = null; $('#fImport').reset(); $('#iDate').value = todayStr(); $('#iPortions').value = 1;
+  $('#iSubmit').textContent = '＋ Thêm vào kho'; $('#iCancel').hidden = true; updateCalc();
+}
+$('#iCancel').addEventListener('click', resetImportForm);
+$('#fImport').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#iName').value.trim(), grams = parseFloat($('#iGrams').value), portions = parseFloat($('#iPortions').value);
+  const date = $('#iDate').value || todayStr();
+  if (!name) return toast('Hãy nhập tên nguyên liệu');
+  if (!(grams > 0)) return toast('Khối lượng phải lớn hơn 0');
+  if (!(portions >= 1)) return toast('Số phần chia tối thiểu là 1');
+  if (S.imports.some(i => i.id !== editImport && norm(i.name) === norm(name))) return toast('Tên đã có trong kho, hãy đặt tên khác (VD: thêm số 2)');
+  if (editImport) {
+    const cur = S.imports.find(i => i.id === editImport);
+    const used = computeStock().find(s => s.id === editImport).used;
+    if (grams < used) return toast(`Đã nấu ${gm(used)}, khối lượng không thể nhỏ hơn`);
+    if (norm(cur.name) !== norm(name)) { // đổi tên: cập nhật lịch sử nấu & công thức
+      S.cooks.forEach(c => { if (norm(c.ingredient) === norm(cur.name)) c.ingredient = name; });
+      S.recipes.forEach(r => { if (norm(r.ingredient) === norm(cur.name)) r.ingredient = name; });
+    }
+    Object.assign(cur, {name, grams, portions, date});
+    toast('Đã lưu thay đổi');
+  } else {
+    S.imports.push({id: uid(), name, grams, portions, date});
+    toast('Đã thêm vào kho');
+  }
+  save(); resetImportForm(); renderAll();
+});
+
+/* ---------- Nấu ăn ---------- */
+let draft = {rows: [], loaded: '', editIds: null}; // editIds: tập id các lượt nấu đang được sửa (nếu có)
+const r2 = n => Math.round(n * 100) / 100;
+function refreshCookUI() {
+  const ed = !!draft.editIds;
+  $('#cConfirm').textContent = ed ? '💾 Lưu thay đổi lượt nấu' : '✅ Xác nhận nấu & trừ kho';
+  $('#cCancel').hidden = !ed;
+  $('#cEditNote').hidden = !ed;
+  if (ed) $('#cEditNote').textContent = 'Đang sửa lượt nấu: đổi tên món, ngày giờ, nguyên liệu hoặc số phần rồi bấm Lưu. Kho sẽ được tính lại.';
+}
+function withoutEditing(fn) { // tính kho như thể lượt đang sửa chưa từng nấu (để nhập lại số phần cho đúng)
+  if (!draft.editIds) return fn();
+  const bak = S.cooks; S.cooks = bak.filter(c => !draft.editIds.has(c.id));
+  try { return fn(); } finally { S.cooks = bak; }
+}
+const stockMapCook = () => withoutEditing(stockMap);
+function resetCook() { draft = {rows: [], loaded: '', editIds: null}; $('#cDish').value = ''; $('#cDate').value = nowLocal(); renderCookRows(); }
+$('#cDate').value = nowLocal();
+function loadDish(dish) {
+  const sm = stockMap(), rows = S.recipes.filter(r => norm(r.dish) === norm(dish));
+  draft = {loaded: norm(dish), rows: rows.map(r => ({
+    ingredient: r.ingredient, portions: r.portions, sugPortions: r.portions, checked: sm.has(norm(r.ingredient)) // nguyên liệu chưa có trong kho: không chọn sẵn
+  }))};
+  renderCookRows();
+}
+$('#cDish').addEventListener('input', () => {
+  const v = $('#cDish').value;
+  if (draft.editIds) return; // đang sửa lượt nấu: không tự thay nguyên liệu theo công thức
+  if (norm(v) !== draft.loaded && S.recipes.some(r => norm(r.dish) === norm(v))) loadDish(v);
+});
+const needG = (r, s) => (s && Number(r.portions) > 0 ? Number(r.portions) * s.per : 0); // số gam cần = số phần x g/phần của kho
+function cookMeta(r, s) { // dòng thông tin (tình trạng, tồn kho, số gam tương ứng, cảnh báo vượt tồn) của một nguyên liệu khi nấu
+  const need = needG(r, s), over = s && need > s.remaining + 0.05;
+  return `${badge(!s ? 'none' : s.status)} ${s ? `Tồn ${pn(s.portionsLeft)} phần (${gm(s.remaining)})` : ''}${need ? ` · Dùng ≈ ${gm(need)}` : ''}${over ? ' · <b style="color:var(--out)">vượt tồn kho</b>' : ''}`;
+}
+function refreshCookRow(i) { // cập nhật tại chỗ, không vẽ lại cả danh sách (tránh mất vị trí con trỏ khi đang nhập)
+  const row = $('#cookRows').children[i], r = draft.rows[i]; if (!row || !r) return;
+  const s = stockMapCook().get(norm(r.ingredient));
+  row.classList.toggle('over', !!(s && needG(r, s) > s.remaining + 0.05));
+  row.querySelector('.meta').innerHTML = cookMeta(r, s);
+}
+function renderCookRows() {
+  refreshCookUI();
+  const sm = stockMapCook(), names = computeStock().map(s => s.name);
+  const box = $('#cookRows');
+  if (!draft.rows.length) {
+    box.innerHTML = '<div class="empty" style="padding:16px">Chọn món có công thức để tự điền nguyên liệu,<br>hoặc bấm “Thêm nguyên liệu”.</div>'; return;
+  }
+  box.innerHTML = draft.rows.map((r, i) => {
+    const s = sm.get(norm(r.ingredient));
+    const over = s && needG(r, s) > s.remaining + 0.05;
+    const opts = (r.ingredient ? '' : '<option value="">— Chọn nguyên liệu —</option>') +
+      (r.ingredient && !s ? `<option value="${esc(r.ingredient)}" selected>${esc(r.ingredient)} (chưa có)</option>` : '') +
+      names.map(n => `<option value="${esc(n)}" ${norm(n) === norm(r.ingredient) ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    return `<div class="cookrow ${over ? 'over' : ''}">
+      <input type="checkbox" data-i="${i}" data-f="checked" ${r.checked ? 'checked' : ''} ${s ? '' : 'disabled'} aria-label="Chọn nấu">
+      <select data-i="${i}" data-f="ingredient">${opts}</select>
+      <input type="number" inputmode="decimal" step="any" min="0" data-i="${i}" data-f="portions" value="${r.portions === '' ? '' : esc(r.portions)}" placeholder="phần" aria-label="Số phần dùng">
+      <div class="info"><span class="meta">${cookMeta(r, s)}</span>
+        <button class="link danger" style="margin-left:auto;min-height:30px;padding:2px 12px" data-act="del-row" data-i="${i}" type="button">✕</button></div>
+    </div>`;
+  }).join('');
+}
+$('#cookRows').addEventListener('change', e => {
+  const t = e.target, i = +t.dataset.i, f = t.dataset.f; if (!f) return;
+  if (f === 'checked') draft.rows[i].checked = t.checked;
+  else if (f === 'portions') { draft.rows[i].portions = t.value === '' ? '' : parseFloat(t.value); refreshCookRow(i); }
+  else if (f === 'ingredient') { draft.rows[i].ingredient = t.value; draft.rows[i].sugPortions = 0; draft.rows[i].checked = !!t.value; setTimeout(renderCookRows, 0); }
+});
+$('#cAddRow').addEventListener('click', () => { draft.rows.push({ingredient: '', portions: '', sugPortions: 0, checked: true}); renderCookRows(); });
+$('#cConfirm').addEventListener('click', () => {
+  const dish = $('#cDish').value.trim();
+  if (!dish) return toast('Hãy nhập tên món ăn');
+  const rows = draft.rows.filter(r => r.checked && r.ingredient);
+  if (!rows.length) return toast('Chưa chọn nguyên liệu nào để nấu');
+  const editIds = draft.editIds, bak = S.cooks;
+  if (editIds) S.cooks = bak.filter(c => !editIds.has(c.id)); // trả lại kho phần của lượt đang sửa rồi tính lại
+  const fail = msg => { S.cooks = bak; toast(msg); };
+  const sm = stockMap(), need = new Map(), plan = [];
+  for (const r of rows) {
+    const p = Number(r.portions);
+    if (!(p > 0)) return fail(`Nhập số phần dùng cho “${r.ingredient}”`);
+    const s = sm.get(norm(r.ingredient));
+    if (!s) return fail(`“${r.ingredient}” chưa có trong kho`);
+    const same = r.keep && norm(r.keep.ingredient) === norm(r.ingredient) && r.keep.portions === p; // không đổi gì: giữ nguyên số gam đã ghi
+    const g = same ? r.keep.grams : r1(p * s.per); // trừ kho theo gam = số phần x g/phần
+    plan.push({s, p, g}); need.set(norm(s.name), (need.get(norm(s.name)) || 0) + g);
+  }
+  for (const [k, g] of need) {
+    const s = sm.get(k);
+    if (g > s.remaining + 0.05) return fail(`“${s.name}” chỉ còn ${pn(s.portionsLeft)} phần (${gm(s.remaining)}), không đủ để nấu`);
+  }
+  const ts = $('#cDate').value || nowLocal();
+  plan.forEach(({s, p, g}) => S.cooks.push({id: uid(), ts, dish, ingredient: s.name, grams: g, portions: p}));
+  save(); resetCook();
+  renderAll(); toast(editIds ? `Đã cập nhật lượt nấu “${dish}”` : `Đã ghi món “${dish}” và trừ kho`);
+});
+$('#cCancel').addEventListener('click', resetCook);
+function renderSuggest(st) {
+  const sm = new Map(st.map(s => [norm(s.name), s]));
+  const dishes = [...new Set(S.recipes.map(r => r.dish))];
+  if (!dishes.length) { $('#suggList').innerHTML = '<p class="hint" style="margin:0">Thêm món ở tab Công thức để xem gợi ý.</p>'; return; }
+  const info = dishes.map(d => {
+    const miss = S.recipes.filter(r => r.dish === d).filter(r => { const s = sm.get(norm(r.ingredient)); return !s || s.remaining + 0.05 < r.portions * s.per; }).map(r => r.ingredient);
+    return {d, miss};
+  }).sort((a, b) => a.miss.length - b.miss.length || a.d.localeCompare(b.d, 'vi'));
+  $('#suggList').innerHTML = info.map(x => `<div class="sugg"><div class="grow"><b>${esc(x.d)}</b><div class="muted">${x.miss.length ? 'Thiếu: ' + esc(x.miss.join(', ')) : 'Đủ nguyên liệu'}</div></div>
+    <button class="link" data-act="pick-dish" data-dish="${esc(x.d)}">Chọn món</button></div>`).join('');
+}
+function cookGroups() { // gom các nguyên liệu cùng một lần nấu (cùng món + cùng ngày giờ)
+  const groups = new Map();
+  for (const c of S.cooks) {
+    const k = c.ts + '|' + norm(c.dish);
+    if (!groups.has(k)) groups.set(k, {ts: c.ts, dish: c.dish, items: []});
+    groups.get(k).items.push(c);
+  }
+  return [...groups.values()].sort((a, b) => b.ts.localeCompare(a.ts) || a.dish.localeCompare(b.dish, 'vi'));
+}
+function renderCooks() {
+  const sm = stockMap(), list = cookGroups();
+  $('#cCount').textContent = list.length + ' lượt';
+  $('#cookList').innerHTML = list.length ? list.map(g => `<div class="item"><div class="top"><span class="name">${esc(g.dish)}</span><span class="muted">${fmtTs(g.ts)}</span></div>
+    ${g.items.map(c => {
+      const st = sm.get(norm(c.ingredient)), p = c.portions > 0 ? c.portions : (st && st.per > 0 ? c.grams / st.per : null); // lượt cũ chỉ có gam: quy ra số phần theo kho
+      return `<div class="line"><div class="grow">${esc(c.ingredient)} — <b>${p != null ? pn(p) + ' phần' : gm(c.grams)}</b>${p != null ? ` <span class="muted">(≈ ${gm(c.grams)})</span>` : ''}</div>
+        <button class="link danger" data-act="del-cook" data-id="${c.id}" aria-label="Xóa nguyên liệu này">✕</button></div>`;
+    }).join('')}
+    <div class="row" style="margin-top:8px"><button class="link" data-act="edit-cook" data-ids="${g.items.map(c => c.id).join(',')}">✏️ Sửa lượt nấu</button><button class="link danger" data-act="del-session" data-ids="${g.items.map(c => c.id).join(',')}">🗑 Xóa cả lượt</button></div></div>`).join('')
+    : '<div class="empty">Chưa nấu món nào.</div>';
+}
+
+/* ---------- Công thức ---------- */
+const blankRow = () => ({ingredient: '', portions: '', note: ''});
+let rdraft = {editing: null, rows: [blankRow(), blankRow()]}; // bản nháp form: món đang sửa (nếu có) + các dòng nguyên liệu
+function renderRecipeRows() {
+  $('#rRows').innerHTML = rdraft.rows.map((r, i) => `<div class="rrow">
+    <input data-i="${i}" data-f="ingredient" list="ingList" placeholder="Nguyên liệu" value="${esc(r.ingredient)}" aria-label="Nguyên liệu">
+    <input data-i="${i}" data-f="portions" type="number" inputmode="decimal" step="any" min="0" placeholder="phần" value="${r.portions === '' ? '' : esc(r.portions)}" aria-label="Số phần sử dụng">
+    <div class="rnote"><input data-i="${i}" data-f="note" placeholder="Ghi chú (không bắt buộc)" value="${esc(r.note)}" aria-label="Ghi chú"><button class="link danger" type="button" data-act="del-rrow" data-i="${i}" aria-label="Xóa dòng">✕</button></div>
+  </div>`).join('');
+  $('#rSubmit').textContent = rdraft.editing ? '💾 Lưu thay đổi' : '💾 Lưu công thức';
+  $('#rCancel').hidden = !rdraft.editing;
+}
+$('#rRows').addEventListener('input', e => { // chỉ ghi nhớ, không vẽ lại (để không mất vị trí con trỏ)
+  const t = e.target, i = +t.dataset.i, f = t.dataset.f; if (!f || !rdraft.rows[i]) return;
+  rdraft.rows[i][f] = f === 'portions' ? (t.value === '' ? '' : parseFloat(t.value)) : t.value;
+});
+$('#rAddRow').addEventListener('click', () => {
+  rdraft.rows.push(blankRow()); renderRecipeRows();
+  const ins = $$('#rRows input[data-f=ingredient]'); ins[ins.length - 1].focus();
+});
+function resetRecipeForm() { rdraft = {editing: null, rows: [blankRow(), blankRow()]}; $('#rDish').value = ''; renderRecipeRows(); }
+function loadRecipeForm(dish) { // nạp cả món vào form để sửa
+  const rows = S.recipes.filter(r => norm(r.dish) === norm(dish)).map(r => ({ingredient: r.ingredient, portions: r.portions, note: r.note || ''}));
+  rdraft = {editing: dish, rows: rows.length ? rows : [blankRow()]}; $('#rDish').value = dish; renderRecipeRows();
+}
+$('#rCancel').addEventListener('click', resetRecipeForm);
+$('#fRecipe').addEventListener('submit', e => {
+  e.preventDefault();
+  const dish = $('#rDish').value.trim();
+  if (!dish) return toast('Hãy nhập tên món ăn');
+  const rows = [], seen = new Set(), sm = stockMap();
+  for (const r of rdraft.rows) {
+    const ingredient = String(r.ingredient || '').trim(), note = String(r.note || '').trim();
+    if (!ingredient && (r.portions === '' || r.portions == null) && !note) continue; // bỏ qua dòng trống
+    if (!ingredient) return toast('Có dòng chưa nhập tên nguyên liệu');
+    const p = Number(r.portions);
+    if (!(p > 0)) return toast(`Nhập số phần sử dụng cho “${ingredient}”`);
+    const key = norm(ingredient);
+    if (seen.has(key)) return toast(`“${ingredient}” đang nhập 2 lần trong món này`);
+    seen.add(key);
+    rows.push({id: uid(), dish, ingredient: sm.has(key) ? sm.get(key).name : ingredient, portions: p, note});
+  }
+  if (!rows.length) return toast('Hãy thêm ít nhất 1 nguyên liệu');
+  const editing = rdraft.editing;
+  if (S.recipes.some(r => norm(r.dish) === norm(dish) && !(editing && norm(editing) === norm(dish)))) return toast('Món này đã có công thức. Hãy bấm ✏️ Sửa món để chỉnh sửa');
+  if (editing) S.recipes = S.recipes.filter(r => norm(r.dish) !== norm(editing));
+  S.recipes.push(...rows);
+  save(); resetRecipeForm(); renderAll(); toast(`Đã lưu món “${dish}” (${rows.length} nguyên liệu)`);
+});
+function renderRecipes() {
+  const groups = new Map(), sm = stockMap();
+  S.recipes.forEach(r => { if (!groups.has(r.dish)) groups.set(r.dish, []); groups.get(r.dish).push(r); });
+  const dishes = [...groups.keys()].sort((a, b) => a.localeCompare(b, 'vi'));
+  $('#recipeList').innerHTML = dishes.length ? dishes.map(d => `<div class="card group">
+    <div class="row between"><h3>${esc(d)}</h3><div class="row"><button class="link" data-act="cook-dish" data-dish="${esc(d)}">🍳 Nấu</button><button class="link" data-act="edit-dish" data-dish="${esc(d)}">✏️ Sửa món</button><button class="link danger" data-act="del-dish" data-dish="${esc(d)}">🗑</button></div></div>
+    ${groups.get(d).map(r => `<div class="line"><div class="grow"><b>${esc(r.ingredient)}</b> — ${pn(r.portions)} phần${sm.has(norm(r.ingredient)) ? ` (≈ ${gm(r.portions * sm.get(norm(r.ingredient)).per)})` : ''}${r.note ? `<div class="muted">${esc(r.note)}</div>` : ''}</div>
+      <button class="link danger" data-act="del-recipe" data-id="${r.id}" aria-label="Xóa nguyên liệu">✕</button></div>`).join('')}
+  </div>`).join('') : '<div class="empty">Chưa có công thức nào.</div>';
+}
+
+/* ---------- Các nút bấm trong danh sách ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const {act, id, dish} = b.dataset;
+  if (act === 'edit-stock') { editStock = id; renderStock(computeStock()); const f = document.querySelector('.sedit input[name=rem]'); if (f) { f.focus(); f.select(); } }
+  else if (act === 'cancel-stock') { editStock = null; renderStock(computeStock()); }
+  else if (act === 'edit-import') {
+    const i = S.imports.find(x => x.id === id); if (!i) return;
+    editImport = id; $('#iName').value = i.name; $('#iGrams').value = i.grams; $('#iPortions').value = i.portions; $('#iDate').value = i.date;
+    $('#iSubmit').textContent = '💾 Lưu thay đổi'; $('#iCancel').hidden = false; updateCalc();
+    window.scrollTo({top: 0, behavior: 'smooth'}); $('#iName').focus();
+  } else if (act === 'del-import') {
+    const i = S.imports.find(x => x.id === id); if (!i) return;
+    const n = S.cooks.filter(c => norm(c.ingredient) === norm(i.name)).length;
+    if (!confirm(`Xóa “${i.name}” khỏi kho?` + (n ? `\nSẽ xóa luôn ${n} lượt nấu có dùng nguyên liệu này.` : ''))) return;
+    S.imports = S.imports.filter(x => x.id !== id);
+    S.cooks = S.cooks.filter(c => norm(c.ingredient) !== norm(i.name));
+    if (editImport === id) resetImportForm();
+    save(); renderAll(); toast('Đã xóa');
+  } else if (act === 'edit-cook') {
+    const ids = new Set(b.dataset.ids.split(',')), recs = S.cooks.filter(c => ids.has(c.id)); if (!recs.length) return;
+    const sm = stockMap();
+    draft = {editIds: ids, loaded: norm(recs[0].dish), rows: recs.map(c => {
+      const st = sm.get(norm(c.ingredient)), p = c.portions > 0 ? c.portions : (st && st.per > 0 ? r2(c.grams / st.per) : '');
+      return {ingredient: c.ingredient, portions: p, sugPortions: 0, checked: true, keep: {ingredient: c.ingredient, portions: p, grams: c.grams}};
+    })};
+    $('#cDish').value = recs[0].dish; $('#cDate').value = recs[0].ts;
+    show('nau'); renderCookRows();
+  } else if (act === 'del-session') {
+    const ids = new Set(b.dataset.ids.split(','));
+    if (!confirm(`Xóa cả lượt nấu này (${ids.size} nguyên liệu)? Nguyên liệu sẽ được cộng lại vào kho.`)) return;
+    if (draft.editIds && [...ids].some(i => draft.editIds.has(i))) resetCook();
+    S.cooks = S.cooks.filter(c => !ids.has(c.id)); save(); renderAll(); toast('Đã xóa và hoàn lại kho');
+  } else if (act === 'del-cook') {
+    if (!confirm('Xóa nguyên liệu này khỏi lượt nấu? Phần đã dùng sẽ được cộng lại vào kho.')) return;
+    if (draft.editIds && draft.editIds.has(id)) resetCook();
+    S.cooks = S.cooks.filter(c => c.id !== id); save(); renderAll(); toast('Đã xóa và hoàn lại kho');
+  } else if (act === 'del-row') {
+    draft.rows.splice(+b.dataset.i, 1); renderCookRows();
+  } else if (act === 'pick-dish' || act === 'cook-dish') {
+    $('#cDish').value = dish; loadDish(dish); show('nau');
+  } else if (act === 'edit-dish') {
+    loadRecipeForm(dish); window.scrollTo({top: 0, behavior: 'smooth'});
+  } else if (act === 'del-rrow') {
+    rdraft.rows.splice(+b.dataset.i, 1); if (!rdraft.rows.length) rdraft.rows.push(blankRow()); renderRecipeRows();
+  } else if (act === 'del-recipe') {
+    const r = S.recipes.find(x => x.id === id); if (!r) return;
+    if (rdraft.editing && norm(rdraft.editing) === norm(r.dish)) resetRecipeForm();
+    S.recipes = S.recipes.filter(x => x.id !== id); save(); renderAll();
+  } else if (act === 'del-dish') {
+    if (!confirm(`Xóa cả công thức “${dish}”?`)) return;
+    if (rdraft.editing && norm(rdraft.editing) === norm(dish)) resetRecipeForm();
+    S.recipes = S.recipes.filter(r => r.dish !== dish); save(); renderAll();
+  }
+});
+
+/* ---------- Sao lưu / khôi phục ---------- */
+$('#bSync').addEventListener('click', () => (dirty ? push() : pull(true)));
+$('#bExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({app: 'bep-thong-minh', version: 1, ...S}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `bep-thong-minh-${todayStr()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Đã xuất file sao lưu');
+});
+$('#bImport').addEventListener('click', () => $('#fileImport').click());
+$('#fileImport').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || !Array.isArray(d.imports)) throw new Error('bad');
+    if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng dữ liệu trong file?')) return;
+    S = clean(d); save(); draft = {rows: [], loaded: ''}; renderAll(); toast('Đã khôi phục dữ liệu');
+  } catch (err) { toast('File sao lưu không hợp lệ'); }
+});
+$('#bSeed').addEventListener('click', () => {
+  if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng dữ liệu gốc từ file Excel (nguyên liệu, công thức, lịch sử nấu)?')) return;
+  S = clean(seedData()); save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(); renderAll(); toast('Đã nạp lại dữ liệu từ file Excel');
+});
+$('#bReset').addEventListener('click', () => {
+  if (!confirm('Xóa TOÀN BỘ dữ liệu (kho, công thức, lịch sử nấu)? Không thể hoàn tác.')) return;
+  S = {imports: [], recipes: [], cooks: []}; save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(); renderAll(); toast('Đã xóa toàn bộ dữ liệu');
+});
+
+/* ---------- Khởi động ---------- */
+updateCalc(); renderAll(); renderRecipeRows(); show(location.hash.slice(1));
+if (dirty) setSync('pending'); else setSync(hasCache ? 'saving' : 'loading');
+if (!hasCache) $('#loading').hidden = false; // lần đầu: chờ tải dữ liệu online để khỏi hiện dữ liệu tạm
+(dirty ? push() : pull()).finally(() => { $('#loading').hidden = true; });
+</script>
+</body>
+</html>
