@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2f6f4f">
-<title>Bếp Thông Minh</title>
+<title>Bếp Thông Minh Chúng Tôi</title>
 <style>
 :root{
   --bg:#f5f3ee; --card:#fff; --ink:#1f2a24; --muted:#6b7770; --line:#e3e0d6;
@@ -88,7 +88,7 @@ nav button.on{color:var(--brand)}
 <body>
 <header>
   <div class="wrap">
-    <div><h1>🧺 Bếp Thông Minh</h1><p>Kho thực phẩm &amp; Thực đơn</p></div>
+    <div><h1>🧺 Bếp Thông Minh Chúng Tôi</h1><p>Kho thực phẩm &amp; Thực đơn</p></div>
     <div class="pill" id="khoCount">Kho: 0</div>
   </div>
 </header>
@@ -170,7 +170,7 @@ nav button.on{color:var(--brand)}
       <input type="file" id="fileImport" accept="application/json,.json" hidden>
     </div>
     <div class="card">
-      <button class="btn ghost block" id="bDemo">🧪 Nạp dữ liệu mẫu</button>
+      <button class="btn ghost block" id="bSeed">📥 Nạp lại dữ liệu từ file Excel</button>
       <div style="height:10px"></div>
       <button class="link danger block" id="bReset" style="width:100%">🗑 Xóa toàn bộ dữ liệu</button>
     </div>
@@ -207,11 +207,88 @@ const nowLocal = () => { const d = new Date(); return `${todayStr()}T${p2(d.getH
 const dmy = iso => String(iso).slice(0, 10).split('-').reverse().join('/');
 const fmtTs = ts => dmy(ts) + (ts.length > 10 ? ' ' + ts.slice(11, 16) : '');
 
+/* ---------- Dữ liệu từ file Excel "Bếp Thông Minh Chúng Tôi" ---------- */
+const SEED = {
+  imports: [ // [nguyên liệu, ngày nhập, khối lượng g, số phần chia]
+    ["Xương cốt lết heo", "2026-11-23", 770, 4],
+    ["Hành baro Đà Lạt", "2026-11-23", 380, 4],
+    ["Bí đỏ hồ lô", "2026-11-23", 390, 1],
+    ["Rau dền con", "2026-11-23", 300, 2],
+    ["Xà lách thủy tinh Đà Lạt", "2026-11-23", 430, 2],
+    ["Tôm thẻ tươi", "2026-11-23", 430, 4],
+    ["Ba rọi heo", "2026-11-23", 830, 5],
+    ["Cá cam Nhật", "2026-11-23", 1030, 4],
+    ["Ếch làm sạch", "2026-11-23", 540, 2],
+    ["Rau lang", "2026-11-23", 500, 1],
+    ["Cóc cây", "2026-11-23", 470, 1],
+    ["Cá nục (10 con)", "2026-11-23", 500, 1],
+    ["Dưa leo", "2026-11-23", 492, 2],
+    ["Tỏi cô đơn 1", "2026-11-23", 50, 5],
+    ["Tỏi cô đơn 2", "2026-11-23", 50, 5],
+    ["Tỏi cô đơn 3", "2026-11-23", 50, 5],
+    ["Tỏi cô đơn 4", "2026-11-23", 50, 5],
+    ["Bún", "2026-11-24", 250, 1]
+  ],
+  recipes: [ // [món, nguyên liệu, định lượng g, ghi chú]
+    ["Canh bí đỏ xương heo", "Xương cốt lết heo", 250, "Hầm mềm lấy nước ngọt"],
+    ["Canh bí đỏ xương heo", "Bí đỏ hồ lô", 200, "Cắt miếng vừa ăn"],
+    ["Canh bí đỏ xương heo", "Hành baro Đà Lạt", 50, "Nêm thơm sau cùng"],
+    ["Bò xào hành baro", "Thăn ngoại bò", 250, "Thái lát mỏng, ướp tỏi"],
+    ["Bò xào hành baro", "Hành baro Đà Lạt", 100, "Thái xéo, xào lửa lớn"],
+    ["Salad bò xà lách", "Thăn ngoại bò", 200, "Áp chảo chín vừa"],
+    ["Salad bò xà lách", "Xà lách thủy tinh Đà Lạt", 200, "Rửa sạch, trộn dầu giấm"],
+    ["Canh rau dền nấu tôm", "Rau dền con", 150, "Nhặt ngọn non"],
+    ["Canh rau dền nấu tôm", "Tôm thẻ tươi", 200, "Bóc vỏ, băm sơ"],
+    ["Ba rọi kho tiêu", "Ba rọi heo", 300, "Cắt miếng vuông, kho lửa nhỏ"],
+    ["Ba rọi kho tiêu", "Hành baro Đà Lạt", 50, "Phi thơm cùng nước màu"],
+    ["Cá cam Nhật áp chảo", "Cá cam Nhật", 250, "Áp chảo vàng đều hai mặt"],
+    ["Cá cam Nhật áp chảo", "Xà lách thủy tinh Đà Lạt", 200, "Ăn kèm chống ngán"],
+    ["Ếch xào sả ớt", "Ếch làm sạch", 250, "Chặt miếng vừa ăn, ướp gia vị"],
+    ["Ếch xào sả ớt", "Hành baro Đà Lạt", 50, "Xào thơm cùng sả ớt"],
+    ["Rau lang luộc chấm kho quẹt", "Rau lang", 200, "Luộc chín tới giữ màu xanh"],
+    ["Rau lang luộc chấm kho quẹt", "Ba rọi heo", 150, "Thái hạt lựu làm kho quẹt"],
+    ["Tôm rim ba rọi", "Tôm thẻ tươi", 200, "Cắt râu, rim săn"],
+    ["Tôm rim ba rọi", "Ba rọi heo", 200, "Thắng mỡ nhẹ trước khi rim"],
+    ["Tôm rim ba rọi", "Hành baro Đà Lạt", 50, "Rắc lên mặt khi tắt bếp"],
+    ["Bún mắm nêm", "Bún", 250, "Trụng nước sôi để ráo"],
+    ["Bún mắm nêm", "Dưa leo", 246, "Rửa sạch, thái lát"],
+    ["Bún mắm nêm", "Ba rọi heo", 166, "Luộc chín thái mỏng"],
+    ["Cá nục chiên giòn", "Cá nục (10 con)", 500, "Làm sạch, chiên giòn chấm mắm tỏi"]
+  ],
+  cooks: [ // [ngày giờ nấu, món, nguyên liệu, số lượng dùng g]
+    ["2026-11-23T17:30", "cóc", "Cóc cây", 235],
+    ["2026-11-23T17:43", "cá nục", "Cá nục (10 con)", 500],
+    ["2026-11-23T18:22", "tôm", "Tôm thẻ tươi", 215],
+    ["2026-11-23T19:07", "tôm", "Tôm thẻ tươi", 107.5],
+    ["2026-11-23T19:20", "leo", "Dưa leo", 246],
+    ["2026-11-23T19:22", "rau", "Rau dền con", 150],
+    ["2026-11-23T20:50", "tỏi", "Tỏi cô đơn 1", 10],
+    ["2026-11-24T11:23", "bún mắm nêm", "Bún", 250],
+    ["2026-11-24T11:25", "bún mắm nêm", "Dưa leo", 246],
+    ["2026-11-24T11:29", "bún mắm nêm", "Ba rọi heo", 166],
+    ["2026-11-24T20:12", "Ếch xào sả ớt", "Ếch làm sạch", 250],
+    ["2026-11-24T20:12", "Ếch xào sả ớt", "Hành baro Đà Lạt", 50],
+    ["2026-11-25T07:48", "Canh bí đỏ xương heo", "Xương cốt lết heo", 250],
+    ["2026-11-25T07:48", "Canh bí đỏ xương heo", "Bí đỏ hồ lô", 200],
+    ["2026-11-25T20:34", "Rau lang luộc chấm kho quẹt", "Rau lang", 200]
+  ]
+};
+function seedData() {
+  return {
+    imports: SEED.imports.map(([name, date, grams, portions]) => ({id: uid(), name, date, grams, portions})),
+    recipes: SEED.recipes.map(([dish, ingredient, grams, note]) => ({id: uid(), dish, ingredient, grams, note})),
+    cooks: SEED.cooks.map(([ts, dish, ingredient, grams]) => ({id: uid(), ts, dish, ingredient, grams}))
+  };
+}
+
 /* ---------- Dữ liệu ---------- */
 let S = load();
 function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) {}
+  if (raw === null) return seedData(); // lần đầu mở app: nạp dữ liệu từ file Excel
   try {
-    const d = JSON.parse(localStorage.getItem(KEY));
+    const d = JSON.parse(raw);
     if (d && Array.isArray(d.imports)) return clean(d);
   } catch (e) {}
   return {imports: [], recipes: [], cooks: []};
@@ -522,15 +599,9 @@ $('#fileImport').addEventListener('change', async e => {
     S = clean(d); save(); draft = {rows: [], loaded: ''}; renderAll(); toast('Đã khôi phục dữ liệu');
   } catch (err) { toast('File sao lưu không hợp lệ'); }
 });
-$('#bDemo').addEventListener('click', () => {
-  if (S.imports.length || S.recipes.length || S.cooks.length) { if (!confirm('Dữ liệu mẫu sẽ thay thế toàn bộ dữ liệu hiện tại. Tiếp tục?')) return; }
-  const d = todayStr(), imp = [['Ba rọi heo', 830, 5], ['Hành baro Đà Lạt', 380, 4], ['Tôm thẻ tươi', 430, 4], ['Rau dền con', 300, 2], ['Cá cam Nhật', 1030, 4], ['Xà lách thủy tinh Đà Lạt', 430, 2]];
-  const rec = [['Ba rọi kho tiêu', 'Ba rọi heo', 300, 'Cắt miếng vuông, kho lửa nhỏ'], ['Ba rọi kho tiêu', 'Hành baro Đà Lạt', 50, 'Phi thơm cùng nước màu'],
-    ['Canh rau dền nấu tôm', 'Rau dền con', 150, 'Nhặt ngọn non'], ['Canh rau dền nấu tôm', 'Tôm thẻ tươi', 200, 'Bóc vỏ, băm sơ'],
-    ['Cá cam Nhật áp chảo', 'Cá cam Nhật', 250, 'Áp chảo vàng hai mặt'], ['Cá cam Nhật áp chảo', 'Xà lách thủy tinh Đà Lạt', 200, 'Ăn kèm chống ngán']];
-  S = {imports: imp.map(([name, grams, portions]) => ({id: uid(), name, grams, portions, date: d})),
-       recipes: rec.map(([dish, ingredient, grams, note]) => ({id: uid(), dish, ingredient, grams, note})), cooks: []};
-  save(); draft = {rows: [], loaded: ''}; renderAll(); toast('Đã nạp dữ liệu mẫu');
+$('#bSeed').addEventListener('click', () => {
+  if (!confirm('Thay toàn bộ dữ liệu hiện tại bằng dữ liệu gốc từ file Excel (nguyên liệu, công thức, lịch sử nấu)?')) return;
+  S = seedData(); save(); draft = {rows: [], loaded: ''}; resetImportForm(); resetRecipeForm(false); renderAll(); toast('Đã nạp lại dữ liệu từ file Excel');
 });
 $('#bReset').addEventListener('click', () => {
   if (!confirm('Xóa TOÀN BỘ dữ liệu (kho, công thức, lịch sử nấu)? Không thể hoàn tác.')) return;
